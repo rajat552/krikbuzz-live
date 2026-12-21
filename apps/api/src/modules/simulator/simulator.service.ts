@@ -105,7 +105,7 @@ class MatchSimulator {
     if (existing) clearTimeout(existing);
 
     const timer = setTimeout(() => {
-      this.tick(matchId).catch((err) => {
+      this.tick(matchId, { enforceCadence: true }).catch((err) => {
         logger.error({ err, matchId }, 'Simulator tick error');
         this.lastError.set(matchId, err instanceof Error ? err.message : 'Unknown error');
       }).finally(() => {
@@ -118,15 +118,18 @@ class MatchSimulator {
     this.timers.set(matchId, timer);
   }
 
-  public async tick(matchId: string): Promise<void> {
-    if (this.inFlight.has(matchId)) return;
+  public async tick(
+    matchId: string,
+    options: { enforceCadence?: boolean } = {}
+  ): Promise<boolean> {
+    if (this.inFlight.has(matchId)) return false;
     this.inFlight.add(matchId);
 
     try {
       const outcome = validateDeliveryOutcome(pickRandomDeliveryOutcome());
 
       const result = await prisma.$transaction(async (tx) => {
-        // Lock match row for atomic sequence allocation
+        // Lock match row for atomic sequence allocation & multi-process singleton cadence guard
         const lockedMatches = await tx.$queryRaw<
           Array<{
             id: string;
@@ -134,8 +137,9 @@ class MatchSimulator {
             current_cycle_no: number;
             current_innings_no: number;
             next_seq: bigint;
+            updated_at: Date;
           }>
-        >`SELECT id, format_overs, current_cycle_no, current_innings_no, next_seq
+        >`SELECT id, format_overs, current_cycle_no, current_innings_no, next_seq, updated_at
           FROM matches
           WHERE id = ${matchId}
           FOR UPDATE`;
@@ -143,6 +147,13 @@ class MatchSimulator {
         const matchRow = lockedMatches[0];
         if (!matchRow) {
           throw new NotFoundError(`Match ${matchId} not found`);
+        }
+
+        if (options.enforceCadence) {
+          const elapsedMs = Date.now() - new Date(matchRow.updated_at).getTime();
+          if (elapsedMs < env.SIMULATOR_INTERVAL_MS * 0.75) {
+            return null;
+          }
         }
 
         const seq = matchRow.next_seq;
@@ -525,11 +536,18 @@ class MatchSimulator {
         };
       });
 
+      if (!result) {
+        return false;
+      }
+
       this.lastTickAt.set(matchId, new Date().toISOString());
       this.lastError.delete(matchId);
 
       // Publish committed ball IMMEDIATELY after transaction commit
-      const frame = serializeBallFrame(result.ball);
+      const frame = {
+        ...serializeBallFrame(result.ball),
+        createdAt: new Date().toISOString(),
+      };
       realtimeHub.publish(matchId, frame);
 
       if (result.lockedOver !== null) {
@@ -556,6 +574,7 @@ class MatchSimulator {
 
       // Trigger async commentary worker without blocking
       commentaryWorker.triggerSoon();
+      return true;
     } finally {
       this.inFlight.delete(matchId);
     }
