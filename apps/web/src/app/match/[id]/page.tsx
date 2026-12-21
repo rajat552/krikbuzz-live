@@ -328,8 +328,11 @@ export default function MatchCentrePage() {
     setChatError(null);
     setChatSending(true);
     try {
-      await apiClient.sendChat(matchId, { text: trimmed }, token);
+      const res = await apiClient.sendChat(matchId, { text: trimmed }, token);
       setChatText('');
+      setChatMessages((prev) =>
+        prev.some((m) => m.id === res.message.id) ? prev : [...prev.slice(-99), res.message]
+      );
     } catch (err) {
       setChatError(err instanceof ApiError ? err.message : 'Unable to send message.');
     } finally {
