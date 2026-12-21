@@ -218,7 +218,7 @@ class OpenAICompatibleProvider implements AIProvider {
       CommentaryOutputSchema
     );
 
-    // Grounding check: ensure player names aren't hallucinated and text is clean
+    // Grounding check: ensure player names and numbers aren't hallucinated
     const allowedNames = [input.striker, input.nonStriker, input.bowler, input.dismissedBatter]
       .filter(Boolean)
       .map((n) => n!.toLowerCase());
@@ -228,7 +228,26 @@ class OpenAICompatibleProvider implements AIProvider {
       return lower.includes(last);
     });
 
-    if (!mentionsKnown) {
+    const allowedNumbers = new Set(
+      [
+        input.over,
+        input.over - 1,
+        input.legalBallNo ?? -1,
+        input.deliveryAttemptNo,
+        input.batterRuns,
+        input.wideRuns,
+        input.noballRuns,
+        input.byeRuns,
+        input.legbyeRuns,
+        input.totalRuns,
+        input.scoreRuns,
+        input.scoreWickets,
+      ].map((n) => String(n))
+    );
+    const extractedNumbers = result.text.match(/\d+/g) ?? [];
+    const hasHallucinatedNumber = extractedNumbers.some((num) => !allowedNumbers.has(num));
+
+    if (!mentionsKnown || hasHallucinatedNumber) {
       return { text: buildDeterministicCommentary(input), source: 'fallback' };
     }
 
