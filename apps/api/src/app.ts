@@ -21,10 +21,13 @@ export function createApp() {
 
   const allowedOrigins = new Set(
     [
-      env.APP_ORIGIN,
-      env.FRONTEND_ORIGIN,
+      ...env.APP_ORIGIN.split(',').map((s) => s.trim()),
+      ...env.FRONTEND_ORIGIN.split(',').map((s) => s.trim()),
       'http://localhost:3000',
       'http://127.0.0.1:3000',
+      ...(env.NODE_ENV !== 'production'
+        ? ['http://localhost:3100', 'http://127.0.0.1:3100']
+        : []),
     ].filter(Boolean)
   );
 
