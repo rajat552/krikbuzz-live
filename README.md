@@ -66,21 +66,31 @@ Mobile-first, real-time cricket match centre featuring a continuously simulated 
 - `POST /api/matches/:id/ask` — `{ question }` -> `{ answer }` (SQL-grounded, refuses unsupported facts)
 - `POST /api/matches/:id/simulate` — Admin-only idempotent simulator start
 
-## Testing
+## Testing & Measured Results
 
-- Unit & API contract/integration tests:
-  ```bash
-  npm test
-  ```
-- 50-client raw WebSocket fan-out load test (requires running API server on `:4000`):
-  ```bash
-  npx tsx tests/load/ws-50-clients.ts
-  ```
-- Full typecheck & production build:
-  ```bash
-  npm run typecheck
-  npm run build
-  ```
+- Unit & API contract/integration tests (`npm test`):
+  - `packages/cricket-domain`: **9/9 passed** (`src/scoring.test.ts`)
+  - `apps/api`: **10/10 passed** (`src/tests/api.test.ts` against PostgreSQL 18, `AI_PROVIDER=local`)
+- 50-client raw WebSocket fan-out load test (`npx tsx tests/load/ws-50-clients.ts` against local `:4000`):
+  - `clients`: 50, `observedBalls`: 8, `totalDeliveries`: 400
+  - `missingDeliveries`: 0, `duplicateDeliveries`: 0, `outOfOrderDeliveries`: 0
+  - `commitToClientMs`: p50 `0ms`, p95 `0ms`, p99 `0ms`, max `0ms`
+  - `fanoutSpreadMs`: p50 `1ms`, p95 `2ms`, p99 `2ms`, max `3ms`
+- Playwright E2E & Accessibility (`npx playwright test`):
+  - **1/1 passed** (`tests/e2e/match-centre.spec.ts` covering signup, live WS feed, prediction, chat moderation, Ask the Match, mobile `375x812` overflow, and keyboard skip link)
+- Full typecheck & production build (`npm run typecheck`, `npm run build`): Passed across all 4 workspaces.
+
+## Deployment Notes (Persistent WS Required)
+
+- **Backend (`apps/api`):** Must be hosted on a persistent Node.js host supporting WebSocket `Upgrade` headers and long-lived background loops (e.g., Railway, Render Web Service, Fly.io, or a VPS). Do **not** deploy `apps/api` as short-lived serverless functions.
+- **Database:** Managed PostgreSQL 18+ with `prisma migrate deploy` and `npm run db:seed`.
+- **Frontend (`apps/web`):** Deploy to Vercel or any Node/Next.js host with `NEXT_PUBLIC_API_URL` (`https://...`) and `NEXT_PUBLIC_WS_URL` (`wss://...`).
+- **Live URL Status:** Not yet publicly deployed (requires user hosting account & production credentials).
+
+## AI Usage Log
+
+- **Runtime AI Provider:** Supports OpenAI-compatible endpoints (`AI_PROVIDER=openai` with `AI_BASE_URL`, `AI_API_KEY`, `AI_COMMENTARY_MODEL`, `AI_MODERATION_MODEL`, `AI_QA_MODEL`) and a deterministic rule-based local provider (`AI_PROVIDER=local`).
+- **Development Assistance:** Antigravity coding assistant was used to scaffold and verify the monorepo, Prisma schema/migrations, Express/WebSocket backend, Next.js frontend, and automated test suites; all authorization, transaction locking, replay ordering, and SQL-grounding paths were verified with automated tests.
 
 ## Security Notes
 
