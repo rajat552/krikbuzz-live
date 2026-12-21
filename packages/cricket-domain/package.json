@@ -1,0 +1,19 @@
+{
+  "name": "@krikbuzz/cricket-domain",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@krikbuzz/contracts": "*"
+  },
+  "devDependencies": {
+    "vitest": "^3.1.1"
+  }
+}
