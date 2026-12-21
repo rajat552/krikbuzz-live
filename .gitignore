@@ -18,3 +18,9 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 *.dump
+
+workflows.md
+
+krikbuzz-live-gap-audit.md
+
+docs/
