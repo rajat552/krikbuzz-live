@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: krikbuzz-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: krikbuzz
+      POSTGRES_PASSWORD: krikbuzz_dev_pass
+      POSTGRES_DB: krikbuzz
+    ports:
+      - "55433:5432"
+    volumes:
+      - krikbuzz_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U krikbuzz -d krikbuzz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  krikbuzz_pgdata:
