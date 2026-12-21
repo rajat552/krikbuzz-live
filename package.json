@@ -19,6 +19,7 @@
     "db:seed": "npm run db:seed -w apps/api"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "concurrently": "^9.1.2",
     "dotenv": "^16.4.7",
     "prisma": "^6.5.0",
