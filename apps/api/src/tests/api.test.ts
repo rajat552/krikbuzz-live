@@ -3,8 +3,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { createApp } from '../app.js';
+import { env } from '../config/env.js';
 import { prisma } from '../db/client.js';
 import { seedDatabase } from '../db/seed.js';
+import { settlePredictionWindowInTx } from '../modules/predictions/predictions.service.js';
 import { realtimeHub } from '../modules/realtime/hub.js';
 import { matchSimulator } from '../modules/simulator/simulator.service.js';
 
@@ -13,12 +15,17 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
   let baseUrl: string;
   let wsBaseUrl: string;
   let fanToken: string;
+  let fan2Token: string;
   let adminToken: string;
 
   const uniqueSuffix = Date.now();
   const fanEmail = `fan-${uniqueSuffix}@test.local`;
+  const fan2Email = `fan2-${uniqueSuffix}@test.local`;
 
   beforeAll(async () => {
+    // Force deterministic local AI provider for automated integration suite
+    (env as { AI_PROVIDER: string }).AI_PROVIDER = 'local';
+
     await prisma.$connect();
     await seedDatabase();
 
@@ -60,6 +67,14 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(res.body.user.role).toBe('fan');
     expect(res.body.user.passwordHash).toBeUndefined();
     fanToken = res.body.token;
+
+    const res2 = await request(baseUrl).post('/api/auth/signup').send({
+      email: fan2Email,
+      password: 'Password123!',
+      name: 'Second Fan',
+    });
+    expect(res2.status).toBe(201);
+    fan2Token = res2.body.token;
   });
 
   it('API-004: Duplicate signup returns 409', async () => {
@@ -71,7 +86,7 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(res.status).toBe(409);
   });
 
-  it('API-005: Login succeeds for valid credentials and fails 401 for invalid', async () => {
+  it('API-005 & M1: Login, /api/me, and invalid JWT rejection', async () => {
     const bad = await request(baseUrl).post('/api/auth/login').send({
       email: fanEmail,
       password: 'WrongPassword',
@@ -85,6 +100,17 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(ok.status).toBe(200);
     expect(ok.body.token).toBeTypeOf('string');
 
+    const meOk = await request(baseUrl)
+      .get('/api/me')
+      .set('Authorization', `Bearer ${fanToken}`);
+    expect(meOk.status).toBe(200);
+    expect(meOk.body.user.email).toBe(fanEmail);
+
+    const meBad = await request(baseUrl)
+      .get('/api/me')
+      .set('Authorization', 'Bearer invalid.jwt.token');
+    expect(meBad.status).toBe(401);
+
     const adminLogin = await request(baseUrl).post('/api/auth/login').send({
       email: process.env.ADMIN_BOOTSTRAP_EMAIL || 'admin@krikbuzz.local',
       password: process.env.ADMIN_BOOTSTRAP_SECRET || 'AdminDemoPass123!',
@@ -94,7 +120,10 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     adminToken = adminLogin.body.token;
   });
 
-  it('API-006: Fan cannot call simulate (403); Admin can (202)', async () => {
+  it('API-006: Anonymous (401) and Fan (403) cannot call simulate; Admin can (202)', async () => {
+    const anonRes = await request(baseUrl).post('/api/matches/demo/simulate');
+    expect(anonRes.status).toBe(401);
+
     const fanRes = await request(baseUrl)
       .post('/api/matches/demo/simulate')
       .set('Authorization', `Bearer ${fanToken}`);
@@ -128,7 +157,19 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(badSince.status).toBe(400);
   });
 
-  it('WS-001 & WS-004: Raw WebSocket replays missed balls in strict order before live events', async () => {
+  it('WS-001, WS-004, WS-SEC: Raw WS replays missed balls in strict order and rejects disallowed Origin', async () => {
+    // Disallowed Origin should fail upgrade
+    await new Promise<void>((resolve) => {
+      const badWs = new WebSocket(`${wsBaseUrl}/ws?matchId=demo&since=0`, {
+        headers: { Origin: 'https://evil.example.com' },
+      });
+      badWs.on('unexpected-response', (_req, res) => {
+        expect(res.statusCode).toBe(403);
+        resolve();
+      });
+      badWs.on('error', () => resolve());
+    });
+
     const allBefore = await request(baseUrl).get('/api/matches/demo/balls?since=0');
     const maxSeq = allBefore.body.balls[allBefore.body.balls.length - 1].seq;
     const replaySince = Math.max(0, maxSeq - 2);
@@ -142,7 +183,6 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
       }, 5000);
 
       ws.on('open', () => {
-        // Trigger a live tick while connected
         void matchSimulator.tick('demo');
       });
 
@@ -167,59 +207,84 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     }
   });
 
-  it('PRED-001..002: Prediction submission works on open over and rejects duplicates', async () => {
+  it('PRED-001..008: Concurrent duplicate prevention, invalid bucket, and idempotent settlement', async () => {
     const stateRes = await request(baseUrl).get('/api/matches/demo/predictions/state');
     expect(stateRes.status).toBe(200);
     const openWin = stateRes.body.windows.find((w: { status: string }) => w.status === 'open');
     expect(openWin).toBeDefined();
 
-    const ok = await request(baseUrl)
+    // Invalid bucket rejected
+    const badBucket = await request(baseUrl)
       .post('/api/matches/demo/predictions')
       .set('Authorization', `Bearer ${fanToken}`)
-      .send({
-        innings: stateRes.body.innings,
-        over: openWin.over,
-        bucket: '6-10',
-      });
-    expect(ok.status).toBe(201);
+      .send({ innings: stateRes.body.innings, over: openWin.over, bucket: '99+' });
+    expect(badBucket.status).toBe(400);
 
-    const dup = await request(baseUrl)
-      .post('/api/matches/demo/predictions')
-      .set('Authorization', `Bearer ${fanToken}`)
-      .send({
-        innings: stateRes.body.innings,
-        over: openWin.over,
-        bucket: '0-5',
-      });
-    expect(dup.status).toBe(409);
+    // Concurrent duplicate submission by same user -> 1 succeeds (201), 1 conflicts (409)
+    const [p1, p2] = await Promise.all([
+      request(baseUrl)
+        .post('/api/matches/demo/predictions')
+        .set('Authorization', `Bearer ${fanToken}`)
+        .send({ innings: stateRes.body.innings, over: openWin.over, bucket: '6-10' }),
+      request(baseUrl)
+        .post('/api/matches/demo/predictions')
+        .set('Authorization', `Bearer ${fanToken}`)
+        .send({ innings: stateRes.body.innings, over: openWin.over, bucket: '0-5' }),
+    ]);
+    const statuses = [p1.status, p2.status].sort();
+    expect(statuses).toEqual([201, 409]);
+
+    // Idempotent settlement check on the open window's cycle/innings/over
+    const match = await prisma.match.findUniqueOrThrow({ where: { id: 'demo' } });
+    const firstSettle = await prisma.$transaction((tx) =>
+      settlePredictionWindowInTx(tx, 'demo', match.currentCycleNo, stateRes.body.innings, openWin.over)
+    );
+    expect(firstSettle).toBe(true);
+    const secondSettle = await prisma.$transaction((tx) =>
+      settlePredictionWindowInTx(tx, 'demo', match.currentCycleNo, stateRes.body.innings, openWin.over)
+    );
+    expect(secondSettle).toBe(false);
   });
 
-  it('CHAT-001..003: Chat allows 5 messages, rejects 6th with 429, rejects abuse with 422', async () => {
-    // Abuse returns 422
+  it('CHAT-001..005: Concurrent 6-msg rate limit (429), abuse 422 not stored, fail-closed 503, XSS safe', async () => {
+    // 1. Abuse returns 422 and is NOT persisted
+    const abuseText = `You are a total idiot ${uniqueSuffix}`;
     const abuse = await request(baseUrl)
       .post('/api/matches/demo/chat')
       .set('Authorization', `Bearer ${fanToken}`)
-      .send({ text: 'You are a total idiot' });
+      .send({ text: abuseText });
     expect(abuse.status).toBe(422);
 
-    // Remaining 4 allowed (1st attempt counted toward rate limit)
-    for (let i = 0; i < 4; i++) {
-      const ok = await request(baseUrl)
-        .post('/api/matches/demo/chat')
-        .set('Authorization', `Bearer ${fanToken}`)
-        .send({ text: `Great match! Cheer #${i}` });
-      expect(ok.status).toBe(201);
-    }
+    const historyAfterAbuse = await request(baseUrl).get('/api/matches/demo/chat');
+    expect(
+      historyAfterAbuse.body.messages.some((m: { text: string }) => m.text === abuseText)
+    ).toBe(false);
 
-    // 6th attempt inside 10s returns 429
-    const limited = await request(baseUrl)
+    // 2. Concurrent 6-message burst for fan2 (5 allowed, 6th returns 429)
+    const burst = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        request(baseUrl)
+          .post('/api/matches/demo/chat')
+          .set('Authorization', `Bearer ${fan2Token}`)
+          .send({ text: i === 0 ? '<script>alert(1)</script> Go Mumbai!' : `Burst cheer #${i}` })
+      )
+    );
+    const okCount = burst.filter((r) => r.status === 201).length;
+    const rateLimitedCount = burst.filter((r) => r.status === 429).length;
+    expect(okCount).toBe(5);
+    expect(rateLimitedCount).toBe(1);
+
+    // 3. Fail-closed 503 when AI provider is disabled/unavailable
+    (env as { AI_PROVIDER: string }).AI_PROVIDER = 'disabled';
+    const failClosed = await request(baseUrl)
       .post('/api/matches/demo/chat')
       .set('Authorization', `Bearer ${fanToken}`)
-      .send({ text: 'Sixth message' });
-    expect(limited.status).toBe(429);
+      .send({ text: 'Hello during outage' });
+    expect(failClosed.status).toBe(503);
+    (env as { AI_PROVIDER: string }).AI_PROVIDER = 'local';
   });
 
-  it('ASK-001..003: Ask answers grounded score/top scorer and refuses unsupported questions', async () => {
+  it('ASK-001..004: Grounded score/top scorer/wickets/player lookup and refusal on unsupported/injection', async () => {
     const scoreAsk = await request(baseUrl)
       .post('/api/matches/demo/ask')
       .set('Authorization', `Bearer ${fanToken}`)
@@ -227,12 +292,26 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(scoreAsk.status).toBe(200);
     expect(scoreAsk.body.answer).toContain('/');
 
+    const wicketsAsk = await request(baseUrl)
+      .post('/api/matches/demo/ask')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ question: 'How many wickets have fallen?' });
+    expect(wicketsAsk.status).toBe(200);
+    expect(wicketsAsk.body.answer.toLowerCase()).toContain('wicket');
+
     const topAsk = await request(baseUrl)
       .post('/api/matches/demo/ask')
       .set('Authorization', `Bearer ${fanToken}`)
       .send({ question: 'Who is the top scorer?' });
     expect(topAsk.status).toBe(200);
     expect(topAsk.body.answer.length).toBeGreaterThan(10);
+
+    const playerAsk = await request(baseUrl)
+      .post('/api/matches/demo/ask')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ question: 'How many runs has Sharma scored?' });
+    expect(playerAsk.status).toBe(200);
+    expect(playerAsk.body.answer).toContain('Sharma');
 
     const unsupported = await request(baseUrl)
       .post('/api/matches/demo/ask')
