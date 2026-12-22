@@ -13,11 +13,13 @@ export default function AdminPage() {
 
   if (!user || user.role !== 'admin') {
     return (
-      <div className="mx-auto max-w-lg py-12">
-        <div className="rounded-2xl border border-red-500/30 bg-[var(--bg-surface)] p-6 text-center">
-          <Shield className="mx-auto h-8 w-8 text-red-400" />
-          <h1 className="mt-3 text-xl font-bold text-white">Admin Access Required</h1>
-          <p className="mt-1 text-sm text-slate-400">
+      <div className="mx-auto max-w-lg py-10">
+        <div className="rounded-lg border border-red-300 bg-[var(--color-surface)] p-6 text-center shadow-xs">
+          <Shield className="mx-auto h-8 w-8 text-[var(--color-danger)]" aria-hidden="true" />
+          <h1 className="mt-3 text-xl font-extrabold text-[var(--color-text-primary)]">
+            Admin Access Required
+          </h1>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
             Only authenticated administrators can access simulator controls.
           </p>
         </div>
@@ -41,14 +43,18 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
-        <h1 className="flex items-center gap-2 text-xl font-bold text-white">
-          <Shield className="h-5 w-5 text-amber-400" />
-          Simulator Operations
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-xs">
+        <h1 className="flex items-center gap-2 text-xl font-extrabold text-[var(--color-text-primary)]">
+          <Shield className="h-5 w-5 text-[var(--color-accent)]" aria-hidden="true" />
+          <span>Simulator Operations</span>
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Ensure the continuous <code className="text-emerald-300">demo</code> match simulator is running.
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+          Ensure the continuous{' '}
+          <code className="rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 font-semibold text-[var(--color-primary)]">
+            demo
+          </code>{' '}
+          match simulator is running.
         </p>
 
         <div className="mt-5 flex items-center gap-3">
@@ -56,20 +62,20 @@ export default function AdminPage() {
             type="button"
             disabled={loading}
             onClick={handleEnsureRunning}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
           >
-            <Play className="h-4 w-4" />
-            {loading ? 'Checking...' : 'Ensure Demo Simulator Running'}
+            <Play className="h-4 w-4" aria-hidden="true" />
+            <span>{loading ? 'Checking...' : 'Ensure Demo Simulator Running'}</span>
           </button>
         </div>
 
         {statusMsg && (
-          <div className="mt-4 rounded-lg bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-300">
+          <div className="mt-4 rounded-md border border-emerald-300 bg-[var(--color-success-soft)] px-4 py-2.5 text-sm font-medium text-[var(--color-success)]">
             {statusMsg}
           </div>
         )}
         {errorMsg && (
-          <div className="mt-4 rounded-lg bg-red-500/15 px-4 py-2.5 text-sm text-red-300">
+          <div className="mt-4 rounded-md border border-red-300 bg-[var(--color-danger-soft)] px-4 py-2.5 text-sm font-medium text-[var(--color-danger)]">
             {errorMsg}
           </div>
         )}
