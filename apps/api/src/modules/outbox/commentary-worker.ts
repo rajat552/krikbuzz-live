@@ -40,7 +40,8 @@ class CommentaryWorker {
     });
   }
 
-  private async processPending(): Promise<void> {
+  public async processPending(): Promise<void> {
+    if (this.processing) return;
     this.processing = true;
     try {
       const events = await prisma.outboxEvent.findMany({
@@ -49,12 +50,22 @@ class CommentaryWorker {
           status: 'pending',
           availableAt: { lte: new Date() },
         },
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: 'desc' },
         take: 5,
       });
 
       for (const evt of events) {
-        await this.processSingleEvent(evt.id, evt.aggregateId, evt.aggregateSeq, evt.attempts, evt.payload);
+        try {
+          await this.processSingleEvent(
+            evt.id,
+            evt.aggregateId,
+            evt.aggregateSeq,
+            evt.attempts,
+            evt.payload
+          );
+        } catch (err) {
+          logger.error({ err, eventId: evt.id }, 'Failed processing outbox commentary event');
+        }
       }
     } finally {
       this.processing = false;
@@ -99,18 +110,14 @@ class CommentaryWorker {
     }
 
     const saved = await prisma.$transaction(async (tx) => {
-      const commentary = await tx.commentary.upsert({
-        where: {
-          matchId_ballSeq: { matchId, ballSeq },
-        },
-        create: {
-          matchId,
-          ballSeq,
-          text,
-          source,
-          status: 'ready',
-        },
-        update: {},
+      await tx.$executeRaw`
+        INSERT INTO commentaries (id, match_id, ball_seq, text, source, status, created_at, updated_at)
+        VALUES (gen_random_uuid(), ${matchId}, ${ballSeq}, ${text}, ${source}::"CommentarySource", 'ready'::"CommentaryStatus", NOW(), NOW())
+        ON CONFLICT (match_id, ball_seq) DO NOTHING
+      `;
+
+      const commentary = await tx.commentary.findUniqueOrThrow({
+        where: { matchId_ballSeq: { matchId, ballSeq } },
       });
 
       await tx.outboxEvent.update({
