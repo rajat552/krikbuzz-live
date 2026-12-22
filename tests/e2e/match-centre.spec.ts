@@ -7,19 +7,23 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     const unique = Date.now();
     const email = `e2e-${unique}@test.local`;
 
-    // 1. Landing page & keyboard skip link
+    // 1. Landing page, match ticker, & keyboard skip link
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Every delivery/i })).toBeVisible();
+    await expect(page.getByLabel('Match ticker and quick access')).toBeVisible();
     await page.keyboard.press('Tab');
     const skipLink = page.getByRole('link', { name: /Skip to main content/i });
     await expect(skipLink).toBeFocused();
 
-    // 2. Signup flow
+    // 2. Signup flow + show/hide password toggle
     await page.goto('/signup');
     await page.waitForLoadState('networkidle');
     await page.getByLabel('Display name').fill('E2E Fan');
     await page.getByLabel('Email address').fill(email);
-    await page.getByLabel(/Password/i).fill('Password123!');
+    const pwdInput = page.getByLabel(/Password \(min 8 characters\)/i);
+    await pwdInput.fill('Password123!');
+    await page.getByRole('button', { name: 'Show password' }).click();
+    await expect(pwdInput).toHaveAttribute('type', 'text');
     await page.getByRole('button', { name: 'Create account' }).click();
 
     await expect(page).toHaveURL(/\/match\/demo/, { timeout: 10_000 });
@@ -48,24 +52,30 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByText(/rejected by moderation/i)).toBeVisible({ timeout: 8000 });
 
-    // 6. Ask the Match (supported + unsupported)
-    const askInput = page.getByLabel('Ask a question about the match');
-    await askInput.fill('What is the current score?');
+    // 6. Ask the Match (suggested question chip + unsupported)
+    await page.getByRole('button', { name: 'What is the current score?' }).click();
     await page.getByRole('button', { name: 'Ask' }).click();
     await expect(page.getByText(/overs/i)).toBeVisible({ timeout: 5000 });
 
+    const askInput = page.getByLabel('Ask a question about the match');
     await askInput.fill('What is the weather forecast at the stadium?');
     await page.getByRole('button', { name: 'Ask' }).click();
     await expect(page.getByText(/only answer questions about stored match data/i)).toBeVisible({
       timeout: 5000,
     });
 
-    // 7. Mobile viewport overflow check (375x812)
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.waitForTimeout(300);
-    const hasHorizontalOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-    );
-    expect(hasHorizontalOverflow).toBe(false);
+    // 7. Mobile & Tablet viewport overflow checks (360x800, 375x812, 768x1024)
+    for (const vp of [
+      { width: 360, height: 800 },
+      { width: 375, height: 812 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(200);
+      const hasHorizontalOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      expect(hasHorizontalOverflow).toBe(false);
+    }
   });
 });
