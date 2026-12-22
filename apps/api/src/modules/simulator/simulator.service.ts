@@ -9,6 +9,7 @@ import { prisma } from '../../db/client.js';
 import { logger } from '../../observability/logger.js';
 import { NotFoundError } from '../../shared/errors.js';
 import { serializeBallFrame } from '../matches/ball-serializer.js';
+import { buildInningsSummary } from '../matches/summary.service.js';
 import { commentaryWorker } from '../outbox/commentary-worker.js';
 import { broadcastLeaderboard, settlePredictionWindowInTx } from '../predictions/predictions.service.js';
 import { realtimeHub } from '../realtime/hub.js';
@@ -565,6 +566,23 @@ class MatchSimulator {
       }
 
       if (result.nextStateEvent) {
+        const summary = await buildInningsSummary(
+          matchId,
+          result.cycleNo,
+          result.inningsNo
+        );
+        if (summary) {
+          realtimeHub.publish(matchId, {
+            type: 'innings_summary',
+            matchId,
+            cycle: summary.cycle,
+            innings: summary.innings,
+            battingTeam: summary.battingTeam,
+            scoreText: summary.scoreText,
+            highlights: summary.highlights,
+            createdAt: summary.createdAt,
+          });
+        }
         realtimeHub.publish(matchId, {
           type: 'match_state',
           matchId,
