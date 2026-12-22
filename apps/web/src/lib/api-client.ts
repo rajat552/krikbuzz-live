@@ -47,6 +47,9 @@ async function request<T>(
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    if (res.status === 401 && token && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('krikbuzz:unauthorized'));
+    }
     const code = data?.error?.code || 'API_ERROR';
     const message = data?.error?.message || `Request failed (${res.status})`;
     throw new ApiError(res.status, code, message);
