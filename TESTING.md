@@ -59,7 +59,7 @@
 
 ### E. Playwright E2E & Accessibility (`tests/e2e/match-centre.spec.ts`)
 - **Environment:** Local Web (`:3000`) + Local API (`:4000`) backed by disposable Docker PostgreSQL (`localhost:55433`), `AI_PROVIDER=local`
-- **Result:** **1/1 PASS** (`3.9s`) — covers keyboard skip link, signup, live `LIVE` WS badge & scoreboard, prediction submission, chat approval + `422` moderation rejection, grounded Ask the Match + refusal, and mobile `375x812` zero horizontal overflow.
+- **Result:** **1/1 PASS** (`5.3s`) — covers homepage match ticker & quick-access strip, keyboard skip link, signup + password show/hide toggle, live `LIVE` WS badge & scoreboard, prediction submission, chat approval + `422` moderation rejection, grounded Ask the Match (suggested chip) + refusal, and zero horizontal overflow at `360x800`, `375x812`, and `768x1024`.
 
 ### F. Production Read-Only Verification (`https://krikbuzz-live-71lt.onrender.com` & `https://krikbuzz-live-beta.vercel.app`)
 - `GET /api/health` (`200`), `GET /api/ready` (`200`, `db: "ok"`), `GET /api/matches` (`200`), `GET /api/matches/demo` (`200`), `GET /api/matches/demo/balls?since=0` (`200`, contiguous `seq` from `1`), `GET /api/matches/demo/leaderboard` (`200`).
