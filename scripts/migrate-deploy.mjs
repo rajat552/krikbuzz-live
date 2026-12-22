@@ -21,7 +21,7 @@ for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
   const res = spawnSync(
     'npx',
     ['prisma', 'migrate', 'deploy', '--schema=prisma/schema.prisma'],
-    { env, encoding: 'utf8', shell: true }
+    { env, encoding: 'utf8', shell: process.platform === 'win32' }
   );
 
   if (res.stdout) process.stdout.write(res.stdout);
