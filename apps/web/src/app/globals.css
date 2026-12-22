@@ -1,22 +1,52 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #090d16;
-  --bg-surface: #111827;
-  --bg-elevated: #1a2234;
-  --border-subtle: #263147;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --brand-emerald: #10b981;
-  --brand-emerald-dark: #059669;
-  --accent-amber: #f59e0b;
-  --accent-red: #ef4444;
+  /* Brand: Pavilion Crimson & Espresso Ink */
+  --color-primary: #8b1e24;
+  --color-primary-hover: #70151a;
+  --color-primary-active: #591014;
+  --color-primary-soft: #f9ecec;
+
+  --color-secondary: #1f1b1a;
+  --color-secondary-dark: #141110;
+
+  --color-accent: #c47f17;
+  --color-accent-hover: #a66a10;
+  --color-accent-soft: #fdf6e7;
+
+  /* Backgrounds & Surfaces (Warm Ivory Editorial) */
+  --color-background: #f5f2ed;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #faf8f5;
+  --color-surface-muted: #ede8e0;
+
+  /* Typography */
+  --color-text-primary: #1c1917;
+  --color-text-secondary: #57534e;
+  --color-text-muted: #78716c;
+  --color-text-inverse: #ffffff;
+
+  /* Borders & Focus */
+  --color-border: #e2ddd5;
+  --color-border-strong: #c7bfb4;
+  --color-focus-ring: #8b1e24;
+
+  /* Semantic & Data Visualization */
+  --color-success: #15693f;
+  --color-success-soft: #e8f5ee;
+  --color-warning: #b45309;
+  --color-warning-soft: #fdf6e7;
+  --color-warning-border: #f2d09b;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-info: #0f5e6e;
+  --color-info-soft: #e6f2f5;
 }
 
 body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
