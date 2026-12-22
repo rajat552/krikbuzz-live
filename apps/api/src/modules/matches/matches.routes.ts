@@ -5,6 +5,7 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { authorizeRole } from '../../middleware/authorize-role.js';
 import { NotFoundError, ValidationError } from '../../shared/errors.js';
 import { serializeBallFrame } from './ball-serializer.js';
+import { getLatestCompletedInningsSummary } from './summary.service.js';
 import { matchSimulator } from '../simulator/simulator.service.js';
 
 export const matchesRouter = Router();
@@ -184,6 +185,39 @@ matchesRouter.get('/matches/:id/commentaries', async (req, res, next) => {
         text: c.text,
         source: c.source,
         createdAt: c.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/matches/:id/summary', async (req, res, next) => {
+  try {
+    const matchId = String(req.params.id);
+    const summary = await getLatestCompletedInningsSummary(matchId);
+    res.status(200).json({ summary });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/matches/:id/cycles', async (req, res, next) => {
+  try {
+    const matchId = String(req.params.id);
+    const cycles = await prisma.matchCycle.findMany({
+      where: { matchId },
+      orderBy: { cycleNo: 'desc' },
+      take: 15,
+    });
+    res.status(200).json({
+      cycles: cycles.map((c) => ({
+        id: c.id,
+        cycle: c.cycleNo,
+        status: c.status,
+        startedAt: c.startedAt.toISOString(),
+        completedAt: c.completedAt ? c.completedAt.toISOString() : null,
+        resultSummary: (c.resultSummary as { summary?: string } | null)?.summary ?? null,
       })),
     });
   } catch (err) {
