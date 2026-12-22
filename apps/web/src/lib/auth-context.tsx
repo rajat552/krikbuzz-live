@@ -52,8 +52,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
     void hydrate();
+
+    const handleUnauthorized = () => {
+      if (!active) return;
+      setToken(null);
+      setUser(null);
+      try {
+        sessionStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+    };
+    window.addEventListener('krikbuzz:unauthorized', handleUnauthorized);
+
     return () => {
       active = false;
+      window.removeEventListener('krikbuzz:unauthorized', handleUnauthorized);
     };
   }, []);
 
