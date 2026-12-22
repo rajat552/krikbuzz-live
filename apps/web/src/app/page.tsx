@@ -2,336 +2,461 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import React, { useState } from 'react';
 import {
   Activity,
+  AlertCircle,
   ArrowRight,
+  Calendar,
+  ChevronRight,
   MessageSquare,
+  Radio,
   RefreshCw,
   Sparkles,
   Trophy,
+  X,
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 
 export default function HomePage() {
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const [showNotice, setShowNotice] = useState(true);
+
+  const matchesQuery = useQuery({
     queryKey: ['matches'],
     queryFn: apiClient.getMatches,
-    refetchInterval: 5000,
+    refetchInterval: 4000,
   });
 
-  const primaryMatch = data?.matches?.[0];
-  const primaryMatchId = primaryMatch?.id ?? 'demo';
-
-  const recentBallsQuery = useQuery({
-    queryKey: ['home-balls', primaryMatchId],
-    queryFn: () => apiClient.getBalls(primaryMatchId, Math.max(0, (primaryMatch?.lastSeq ?? 4) - 4)),
-    enabled: Boolean(primaryMatch),
+  const ballsQuery = useQuery({
+    queryKey: ['home-latest-balls'],
+    queryFn: () => apiClient.getBalls('demo', 0),
     refetchInterval: 5000,
   });
 
   const leaderboardQuery = useQuery({
-    queryKey: ['home-leaderboard', primaryMatchId],
-    queryFn: () => apiClient.getLeaderboard(primaryMatchId),
-    enabled: Boolean(primaryMatch),
+    queryKey: ['home-leaderboard'],
+    queryFn: () => apiClient.getLeaderboard('demo'),
+    refetchInterval: 8000,
+  });
+
+  const cyclesQuery = useQuery({
+    queryKey: ['home-cycles'],
+    queryFn: () => apiClient.getMatchCycles('demo'),
     refetchInterval: 10000,
   });
 
-  const recentBalls = (recentBallsQuery.data?.balls ?? []).slice(-4).reverse();
-  const topLeaders = (leaderboardQuery.data?.leaderboard ?? []).slice(0, 3);
+  const matches = matchesQuery.data?.matches ?? [];
+  const demoMatch = matches[0];
+  const latestBalls = (ballsQuery.data?.balls ?? []).slice(-6).reverse();
+  const topLeaders = (leaderboardQuery.data?.leaderboard ?? []).slice(0, 5);
+  const recentCycles = (cyclesQuery.data?.cycles ?? []).slice(0, 3);
 
   return (
-    <div className="space-y-6">
-      {/* Secondary Match Ticker & Quick Access Strip */}
-      <div
-        aria-label="Match ticker and quick access"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs"
-      >
-        <div className="flex items-center gap-3 overflow-x-auto">
-          <span className="shrink-0 font-bold uppercase tracking-wider text-emerald-400">
-            Matches
-          </span>
-          {primaryMatch ? (
-            <Link
-              href={`/match/${primaryMatch.id}`}
-              className="shrink-0 inline-flex items-center gap-2 rounded-md bg-[var(--bg-elevated)] px-2.5 py-1 text-slate-200 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-semibold">{primaryMatch.battingTeam?.shortName ?? 'LIVE'}</span>
-              <span className="tabular-nums text-emerald-300">
-                {primaryMatch.score.runs}/{primaryMatch.score.wickets} ({primaryMatch.score.overs})
-              </span>
-            </Link>
-          ) : (
-            <span className="text-slate-400">Loading fixtures...</span>
-          )}
-        </div>
-
-        <nav aria-label="Quick access" className="flex items-center gap-2 overflow-x-auto">
-          <Link
-            href={`/match/${primaryMatchId}`}
-            className="shrink-0 rounded-md px-2.5 py-1 text-slate-300 hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-          >
-            Match Centre
-          </Link>
-          <Link
-            href={`/match/${primaryMatchId}#predictions`}
-            className="shrink-0 rounded-md px-2.5 py-1 text-slate-300 hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-          >
-            Predictions
-          </Link>
-          <Link
-            href={`/match/${primaryMatchId}#leaderboard`}
-            className="shrink-0 rounded-md px-2.5 py-1 text-slate-300 hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-          >
-            Leaderboard
-          </Link>
-          <Link
-            href={`/match/${primaryMatchId}#ask`}
-            className="shrink-0 rounded-md px-2.5 py-1 text-emerald-300 hover:bg-slate-800 hover:text-emerald-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-          >
-            Ask AI
-          </Link>
-        </nav>
-      </div>
-
-      {/* Hero Spotlight */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-gradient-to-br from-[var(--bg-surface)] to-[#0c1628] p-6 sm:p-8">
-        <div className="max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            Live Real-Time Match Centre
-          </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Every delivery, synchronized to the ball.
-          </h1>
-          <p className="text-base text-slate-300 sm:text-lg">
-            Follow the continuous <code className="rounded bg-slate-800 px-1.5 py-0.5 text-emerald-300">demo</code> match
-            with ordered WebSocket replay, next-over predictions, AI-moderated fan chat, and data-grounded match Q&amp;A.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Link
-              href="/match/demo"
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-            >
-              <span>Open Live Match Centre</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href="/signup"
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-            >
-              Create Fan Account
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Active Matches Rail */}
-      <section aria-labelledby="matches-heading" className="space-y-4">
+    <div className="space-y-4">
+      {/* 1. Horizontal Live Match Scorecards Strip */}
+      <section aria-label="Live Match Scorecards" className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 id="matches-heading" className="text-xl font-bold text-white">
-            Active Matches
-          </h2>
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+            Live &amp; Recent Matches
+          </span>
           <button
             type="button"
-            onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            onClick={() => {
+              void matchesQuery.refetch();
+              void ballsQuery.refetch();
+            }}
+            className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
           >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Refresh
+            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+            <span>Refresh</span>
           </button>
         </div>
 
-        {isLoading && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="h-44 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+        {matchesQuery.isLoading ? (
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="h-36 animate-pulse rounded-md bg-[var(--color-surface)] border border-[var(--color-border)]" />
+            <div className="hidden md:block h-36 animate-pulse rounded-md bg-[var(--color-surface)] border border-[var(--color-border)]" />
+            <div className="hidden md:block h-36 animate-pulse rounded-md bg-[var(--color-surface)] border border-[var(--color-border)]" />
           </div>
-        )}
-
-        {isError && (
+        ) : matchesQuery.isError ? (
           <div
             role="alert"
-            className="rounded-xl border border-red-500/40 bg-red-950/30 p-5 text-sm text-red-200"
+            className="rounded-md border border-red-300 bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]"
           >
             <p className="font-semibold">Unable to load live matches</p>
-            <p className="mt-1 text-red-300">
-              {error instanceof Error ? error.message : 'Please check that the API server is running.'}
+            <p className="mt-1 text-xs">
+              {matchesQuery.error instanceof Error
+                ? matchesQuery.error.message
+                : 'Please check that the API server is running.'}
             </p>
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className="mt-3 rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
-            >
-              Retry
-            </button>
           </div>
-        )}
+        ) : (
+          <div className="grid gap-3 md:grid-cols-3">
+            {/* Primary Live Match Card */}
+            {demoMatch && (
+              <div className="flex flex-col justify-between overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs">
+                <Link href={`/match/${demoMatch.id}`} className="block p-3.5 hover:bg-[var(--color-surface-elevated)] transition">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
+                    <span className="truncate">
+                      Cycle #{demoMatch.currentCycle} · Innings {demoMatch.currentInnings}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-[var(--color-info)] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                      T20
+                    </span>
+                  </div>
 
-        {data && data.matches.length === 0 && (
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-slate-400">
-            No matches are currently scheduled.
-          </div>
-        )}
-
-        {data && data.matches.length > 0 && (
-          <div className="flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-2 md:overflow-visible md:pb-0">
-            {data.matches.map((match) => (
-              <Link
-                key={match.id}
-                href={`/match/${match.id}`}
-                className="group block min-w-[300px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 transition hover:border-emerald-500/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-emerald-400">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                    {match.status} · Cycle {match.currentCycle} · Inn {match.currentInnings}
-                  </span>
-                  <span className="tabular-nums text-slate-400">Seq #{match.lastSeq}</span>
-                </div>
-
-                <h3 className="mt-2 text-lg font-bold text-white group-hover:text-emerald-300">
-                  {match.name}
-                </h3>
-
-                <div className="mt-4 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-4">
-                  <div>
-                    <div className="text-xs font-medium text-slate-400">
-                      {match.battingTeam?.name ?? 'Batting'}
+                  <div className="mt-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2 font-bold text-[var(--color-text-primary)]">
+                        <span
+                          className="inline-flex h-5 w-7 items-center justify-center rounded text-[10px] font-extrabold text-white"
+                          style={{ backgroundColor: demoMatch.battingTeam?.color || '#8b1e24' }}
+                        >
+                          {demoMatch.battingTeam?.shortName ?? 'MUM'}
+                        </span>
+                        <span>{demoMatch.battingTeam?.shortName ?? 'MUM'}</span>
+                      </div>
+                      <span className="font-extrabold tabular-nums text-[var(--color-text-primary)]">
+                        {demoMatch.score.runs}-{demoMatch.score.wickets} ({demoMatch.score.overs})
+                      </span>
                     </div>
-                    <div className="mt-0.5 text-3xl font-extrabold tabular-nums text-white">
-                      {match.score.runs}/{match.score.wickets}
-                      <span className="ml-2 text-sm font-medium text-slate-400">
-                        ({match.score.overs} ov)
+
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2 font-medium text-[var(--color-text-secondary)]">
+                        <span
+                          className="inline-flex h-5 w-7 items-center justify-center rounded text-[10px] font-extrabold text-white"
+                          style={{ backgroundColor: demoMatch.bowlingTeam?.color || '#1f1b1a' }}
+                        >
+                          {demoMatch.bowlingTeam?.shortName ?? 'BLR'}
+                        </span>
+                        <span>{demoMatch.bowlingTeam?.shortName ?? 'BLR'}</span>
+                      </div>
+                      <span className="text-xs tabular-nums text-[var(--color-text-muted)]">
+                        {demoMatch.score.targetRuns
+                          ? `Target ${demoMatch.score.targetRuns}`
+                          : 'Bowling'}
                       </span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-xs text-slate-400">Run Rate</div>
-                    <div className="text-base font-bold tabular-nums text-amber-300">
-                      {match.score.runRate.toFixed(2)}
-                    </div>
-                  </div>
-                </div>
 
-                <div className="mt-4 flex items-center justify-between text-xs text-emerald-400">
-                  <span>Enter Match Centre</span>
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  <div className="mt-2.5 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[var(--color-primary)]">
+                      Live · CRR {demoMatch.score.runRate.toFixed(2)}
+                    </span>
+                    <span className="tabular-nums text-[11px] text-[var(--color-text-muted)]">
+                      Seq #{demoMatch.lastSeq}
+                    </span>
+                  </div>
+                </Link>
+
+                <div className="flex items-center justify-end gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  <Link href={`/match/${demoMatch.id}#predict`} className="hover:text-[var(--color-primary)]">
+                    PREDICT
+                  </Link>
+                  <Link href="/leaderboard" className="hover:text-[var(--color-primary)]">
+                    LEADERBOARD
+                  </Link>
+                  <Link href="/matches" className="hover:text-[var(--color-primary)]">
+                    SCHEDULE
+                  </Link>
                 </div>
-              </Link>
+              </div>
+            )}
+
+            {/* Recent Cycle Cards */}
+            {recentCycles.slice(0, 2).map((c) => (
+              <div
+                key={c.id}
+                className="flex flex-col justify-between overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs"
+              >
+                <Link href="/matches" className="block p-3.5 hover:bg-[var(--color-surface-elevated)] transition">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
+                    <span className="truncate">Demo Series · Cycle #{c.cycle}</span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white ${
+                        c.status === 'live' ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-secondary)]'
+                      }`}
+                    >
+                      {c.status === 'live' ? 'LIVE' : 'DONE'}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 text-sm font-bold text-[var(--color-text-primary)]">
+                    Mumbai Mavericks vs Bengaluru Strikers
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                    Started {new Date(c.startedAt).toLocaleTimeString()}
+                  </p>
+                  <p className="mt-2.5 text-xs font-medium text-[var(--color-info)]">
+                    {c.resultSummary ?? 'Continuous T20 simulation in progress'}
+                  </p>
+                </Link>
+
+                <div className="flex items-center justify-end gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  <Link href="/matches" className="hover:text-[var(--color-primary)]">
+                    CYCLE RESULTS
+                  </Link>
+                  <Link href="/match/demo" className="hover:text-[var(--color-primary)]">
+                    MATCH CENTRE
+                  </Link>
+                </div>
+              </div>
             ))}
           </div>
         )}
       </section>
 
-      {/* Data-Driven 3-Column Desktop Insights */}
-      <section aria-label="Match insights" className="grid gap-4 lg:grid-cols-12">
-        {/* Left: Recent Ball Moments */}
-        <div className="lg:col-span-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-          <div className="flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-              <Activity className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-              Latest Deliveries
-            </h3>
-            <Link href={`/match/${primaryMatchId}`} className="text-xs text-emerald-400 hover:underline">
-              Full feed
-            </Link>
-          </div>
-          {recentBalls.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-400">
-              No deliveries recorded yet for the current sequence window.
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-xs">
-              {recentBalls.map((b) => (
-                <li
-                  key={b.seq}
-                  className="flex items-center justify-between rounded-lg bg-[var(--bg-elevated)]/60 px-3 py-2"
-                >
-                  <span className="truncate pr-2 text-slate-300">
-                    <span className="font-semibold text-emerald-400 tabular-nums">#{b.seq}</span>{' '}
-                    {b.bowler} to {b.batter}
-                  </span>
-                  <span
-                    className={`shrink-0 rounded px-1.5 py-0.5 font-bold tabular-nums ${
-                      b.isWicket
-                        ? 'bg-red-600 text-white'
-                        : b.batterRuns >= 4
-                          ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-slate-800 text-slate-200'
-                    }`}
-                  >
-                    {b.isWicket ? 'W' : `${b.totalRuns}r`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* Centre: Predictions & Fan Chat */}
-        <div className="lg:col-span-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-sky-400" aria-hidden="true" />
-              <Sparkles className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-              <h3 className="text-sm font-bold text-white">Interactive Match Hub</h3>
-            </div>
-            <p className="mt-2 text-xs text-slate-400">
-              Lock in next-over predictions (`0-5`, `6-10`, `11+`), join AI-moderated fan chat (5 msgs / 10s), or ask grounded match questions.
-            </p>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link
-              href={`/match/${primaryMatchId}#predictions`}
-              className="rounded-lg bg-emerald-600/20 border border-emerald-500/30 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/30"
-            >
-              Predict Next Over
-            </Link>
-            <Link
-              href={`/match/${primaryMatchId}#ask`}
-              className="rounded-lg bg-sky-600/20 border border-sky-500/30 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-600/30"
-            >
-              Ask the Match
-            </Link>
-          </div>
-        </div>
-
-        {/* Right: Cycle Leaderboard Preview */}
-        <div className="lg:col-span-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-          <div className="flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-              <Trophy className="h-4 w-4 text-amber-400" aria-hidden="true" />
-              Leaderboard Preview
-            </h3>
-            <Link
-              href={`/match/${primaryMatchId}#leaderboard`}
-              className="text-xs text-emerald-400 hover:underline"
-            >
-              View all
-            </Link>
-          </div>
-          {topLeaders.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-400">
-              No settled predictions yet in this cycle. Be the first on the board!
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-xs">
-              {topLeaders.map((item) => (
-                <li
-                  key={item.userId}
-                  className="flex items-center justify-between rounded-lg bg-[var(--bg-elevated)]/60 px-3 py-2"
-                >
-                  <span className="text-slate-200">
-                    <span className="mr-2 font-bold tabular-nums text-amber-300">#{item.rank}</span>
-                    {item.name}
-                  </span>
-                  <span className="font-bold tabular-nums text-emerald-400">{item.points} pts</span>
-                </li>
-              ))}
-            </ul>
-          )}
+      {/* 2. Quick Access Strip */}
+      <section aria-label="Quick Access" className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="mr-1 text-sm font-extrabold text-[var(--color-text-primary)]">
+            Quick Access
+          </span>
+          <Link
+            href="/match/demo"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+          >
+            <Activity className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+            <span>Live Match Centre</span>
+          </Link>
+          <Link
+            href="/match/demo#predict"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+          >
+            <Trophy className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+            <span>Over Predictions</span>
+          </Link>
+          <Link
+            href="/match/demo#chat"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-[var(--color-info)]" aria-hidden="true" />
+            <span>Fan Chat</span>
+          </Link>
+          <Link
+            href="/match/demo#ask"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+            <span>Ask the Match (AI)</span>
+          </Link>
+          <Link
+            href="/leaderboard"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+          >
+            <Calendar className="h-3.5 w-3.5 text-[var(--color-text-secondary)]" aria-hidden="true" />
+            <span>Leaderboard</span>
+          </Link>
         </div>
       </section>
+
+      {/* 3. Dismissible Info Banner */}
+      {showNotice && (
+        <div className="flex items-start justify-between gap-3 rounded-md border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] px-4 py-3 text-xs text-[var(--color-text-primary)]">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
+            <div>
+              <div className="font-bold uppercase tracking-wider text-[var(--color-warning)]">
+                LIVE DEMO NOTICE
+              </div>
+              <p className="mt-0.5 text-[var(--color-text-secondary)]">
+                The <code className="rounded bg-amber-100/70 px-1 font-semibold">demo</code> match runs continuously with
+                ordered WebSocket replay, 5 messages/10s AI-moderated chat, and SQL-grounded Ask the Match Q&amp;A.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowNotice(false)}
+            aria-label="Dismiss notice"
+            className="rounded p-1 text-[var(--color-warning)] hover:bg-amber-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 4. Three-Column Editorial Grid */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Left Column: Latest Deliveries */}
+        <section
+          aria-labelledby="latest-balls-heading"
+          className="lg:col-span-4 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xs"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
+            <h2
+              id="latest-balls-heading"
+              className="text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]"
+            >
+              Latest Deliveries
+            </h2>
+            <Link href="/match/demo" className="text-xs font-semibold text-[var(--color-info)] hover:underline">
+              Full Feed
+            </Link>
+          </div>
+
+          {latestBalls.length === 0 ? (
+            <p className="py-6 text-xs text-[var(--color-text-muted)]">Waiting for next simulated ball...</p>
+          ) : (
+            <ul className="divide-y divide-[var(--color-border)]">
+              {latestBalls.map((b) => (
+                <li key={b.seq} className="py-3">
+                  <Link href="/match/demo" className="group block">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-primary)] group-hover:text-[var(--color-primary)]">
+                      <span>
+                        {b.over - 1}.{b.legalBallNo ?? b.delivery} · {b.bowler} to {b.batter}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                          b.isWicket
+                            ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
+                            : b.batterRuns >= 4
+                              ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                              : 'bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)]'
+                        }`}
+                      >
+                        {b.isWicket ? 'W' : `${b.totalRuns} run${b.totalRuns === 1 ? '' : 's'}`}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                      Score {b.score.runs}/{b.score.wickets} · Seq #{b.seq}
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Center Column: Featured Match Hero Card */}
+        <section
+          aria-labelledby="featured-match-heading"
+          className="lg:col-span-5 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xs flex flex-col justify-between"
+        >
+          <div>
+            <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
+              <h2
+                id="featured-match-heading"
+                className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]"
+              >
+                Featured Match Centre
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded bg-[var(--color-danger)] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                <Radio className="h-3 w-3 animate-pulse" aria-hidden="true" />
+                LIVE
+              </span>
+            </div>
+
+            {demoMatch ? (
+              <div className="mt-4 space-y-4">
+                <div className="rounded-md bg-gradient-to-r from-[#70151a] to-[#8b1e24] p-5 text-white shadow-xs">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[#f3d49a]">
+                    {demoMatch.name}
+                  </div>
+                  <div className="mt-2 flex items-baseline justify-between">
+                    <div>
+                      <div className="text-xs text-[#f9d6d8]">
+                        {demoMatch.battingTeam?.name ?? 'Batting'}
+                      </div>
+                      <div className="text-4xl font-extrabold tabular-nums">
+                        {demoMatch.score.runs}/{demoMatch.score.wickets}
+                        <span className="ml-2 text-lg font-medium text-[#f9d6d8]">
+                          ({demoMatch.score.overs} ov)
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs text-[#f9d6d8]">CRR</div>
+                      <div className="text-xl font-bold tabular-nums text-[#f3d49a]">
+                        {demoMatch.score.runRate.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <h3 className="text-lg font-extrabold leading-snug text-[var(--color-text-primary)]">
+                  Real-Time Ball-by-Ball Feed, Over Predictions &amp; Grounded AI Match Q&amp;A
+                </h3>
+                <p className="text-xs leading-relaxed text-[var(--color-text-secondary)]">
+                  Open the full Match Centre to watch every delivery arrive over raw WebSockets with
+                  ordered reconnect replay, predict the next over&apos;s runs, chat with fans, and ask
+                  questions backed by PostgreSQL aggregates.
+                </p>
+              </div>
+            ) : (
+              <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
+                Loading featured match...
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-2.5 border-t border-[var(--color-border)] pt-4">
+            <Link
+              href="/match/demo"
+              className="inline-flex items-center gap-1.5 rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)] transition"
+            >
+              <span>Open Live Match Centre</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/signup"
+              className="inline-flex items-center gap-1.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-4 py-2 text-xs font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)] transition"
+            >
+              <span>Create Fan Account</span>
+            </Link>
+          </div>
+        </section>
+
+        {/* Right Column: Cycle Leaderboard & Highlights */}
+        <section
+          aria-labelledby="home-leaders-heading"
+          className="lg:col-span-3 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xs flex flex-col justify-between"
+        >
+          <div>
+            <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
+              <h2
+                id="home-leaders-heading"
+                className="text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]"
+              >
+                Top Predictors
+              </h2>
+              <Link href="/leaderboard" className="text-xs font-semibold text-[var(--color-info)] hover:underline">
+                View All
+              </Link>
+            </div>
+
+            {topLeaders.length === 0 ? (
+              <p className="py-6 text-xs text-[var(--color-text-muted)]">
+                No settled predictions yet in this cycle. Predict the next over to take #1!
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-[var(--color-border)]">
+                {topLeaders.map((item) => (
+                  <li key={item.userId} className="flex items-center justify-between py-2.5 text-xs">
+                    <div className="flex items-center gap-2 font-semibold text-[var(--color-text-primary)]">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[11px] font-bold text-[var(--color-primary)] tabular-nums">
+                        {item.rank}
+                      </span>
+                      <span className="truncate max-w-[120px]">{item.name}</span>
+                    </div>
+                    <span className="font-bold tabular-nums text-[var(--color-primary)]">
+                      {item.points} pts
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <Link
+            href="/match/demo#predict"
+            className="mt-4 flex items-center justify-between rounded bg-[var(--color-surface-elevated)] px-3 py-2 text-xs font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)] transition"
+          >
+            <span>Predict Next Over</span>
+            <ChevronRight className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
     </div>
   );
 }
