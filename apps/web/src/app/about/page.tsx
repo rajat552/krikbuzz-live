@@ -39,14 +39,14 @@ export default function ArchitecturePage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
+        <div className="min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
           <Radio className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
           <h2 className="mt-3 text-base font-bold text-[var(--color-text-primary)]">
             Race-Free WebSocket Replay
           </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+          <p className="mt-1.5 break-words text-xs leading-relaxed text-[var(--color-text-secondary)]">
             When a client connects to{' '}
-            <code className="rounded bg-[var(--color-surface-elevated)] px-1 font-semibold text-[var(--color-primary)]">
+            <code className="break-all rounded bg-[var(--color-surface-elevated)] px-1 font-semibold text-[var(--color-primary)]">
               /ws?matchId=demo&amp;since=N
             </code>
             , the hub subscribes the socket in <code className="font-semibold">REPLAYING</code> mode first,
