@@ -118,6 +118,24 @@ export interface CommentaryDto {
   createdAt: string;
 }
 
+export interface InningsSummaryDto {
+  cycle: number;
+  innings: number;
+  battingTeam: string;
+  scoreText: string;
+  highlights: [string, string, string];
+  createdAt: string;
+}
+
+export interface MatchCycleDto {
+  id: string;
+  cycle: number;
+  status: string;
+  startedAt: string;
+  completedAt: string | null;
+  resultSummary: string | null;
+}
+
 export const apiClient = {
   signup: (body: SignupRequest) =>
     request<{ token: string; user: AuthUser }>('/api/auth/signup', {
@@ -131,6 +149,9 @@ export const apiClient = {
       body: JSON.stringify(body),
     }),
 
+  me: (token: string) =>
+    request<{ user: AuthUser }>('/api/me', {}, token),
+
   getMatches: () => request<{ matches: MatchSummary[] }>('/api/matches'),
 
   getMatch: (id: string) => request<{ match: MatchSummary }>(`/api/matches/${id}`),
@@ -140,6 +161,14 @@ export const apiClient = {
 
   getCommentaries: (id: string) =>
     request<{ commentaries: CommentaryDto[] }>(`/api/matches/${id}/commentaries`),
+
+  getInningsSummary: (id: string) =>
+    request<{ summary: InningsSummaryDto | null }>(`/api/matches/${id}/summary`),
+
+  getMatchCycles: (id: string) =>
+    request<{ cycles: MatchCycleDto[] }>(`/api/matches/${id}/cycles`),
+
+  getHealth: () => request<{ status: string }>('/api/health'),
 
   getPredictionState: (id: string, token?: string | null) =>
     request<{
