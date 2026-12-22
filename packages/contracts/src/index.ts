@@ -132,6 +132,18 @@ export const MatchStateFrameSchema = z.object({
 });
 export type MatchStateFrame = z.infer<typeof MatchStateFrameSchema>;
 
+export const InningsSummaryFrameSchema = z.object({
+  type: z.literal('innings_summary'),
+  matchId: z.string(),
+  cycle: z.number().int().positive(),
+  innings: z.number().int().positive(),
+  battingTeam: z.string(),
+  scoreText: z.string(),
+  highlights: z.array(z.string()).length(3),
+  createdAt: z.string(),
+});
+export type InningsSummaryFrame = z.infer<typeof InningsSummaryFrameSchema>;
+
 export const WsErrorFrameSchema = z.object({
   type: z.literal('error'),
   code: z.string(),
@@ -146,4 +158,5 @@ export type WsFrame =
   | LeaderboardFrame
   | PredictionLockedFrame
   | MatchStateFrame
+  | InningsSummaryFrame
   | WsErrorFrame;
