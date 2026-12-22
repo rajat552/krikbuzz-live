@@ -14,7 +14,7 @@
     "test": "npm run test -w packages/cricket-domain && npm run test -w apps/api",
     "typecheck": "npm run typecheck -w packages/contracts && npm run typecheck -w packages/cricket-domain && npm run typecheck -w apps/api && npm run typecheck -w apps/web",
     "db:generate": "npx prisma generate --schema=prisma/schema.prisma",
-    "db:migrate": "npx prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:migrate": "node scripts/migrate-deploy.mjs",
     "db:push": "npx prisma db push --schema=prisma/schema.prisma",
     "db:seed": "npm run db:seed -w apps/api"
   },
