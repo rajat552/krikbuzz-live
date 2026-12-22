@@ -1,6 +1,8 @@
 # Krikbuzz Live
 
-Mobile-first, real-time cricket match centre featuring a continuously simulated `demo` match, strictly sequenced delivery persistence, race-free raw WebSocket replay, transactional over predictions with a live leaderboard, rate-limited & AI-moderated fan chat, asynchronous ball commentary, and SQL-grounded Ask the Match Q&A.
+## Problem Statement
+
+Live sports experiences often suffer from out-of-order updates on reconnect, race conditions during high-concurrency predictions/chat, and ungrounded AI hallucinations. **Krikbuzz Live** solves this with a PostgreSQL-authoritative, mobile-first real-time cricket match centre featuring a continuously simulated `demo` match, strictly sequenced delivery persistence, race-free raw WebSocket replay, transactional over predictions with a live leaderboard, rate-limited & AI-moderated fan chat, asynchronous ball commentary, and SQL-grounded Ask the Match Q&A.
 
 ## Feature Status
 
@@ -51,6 +53,21 @@ Mobile-first, real-time cricket match centre featuring a continuously simulated 
    npm run dev
    ```
 
+## Environment Variables
+
+See [.env.example](./.env.example) for safe placeholders. Key variables:
+
+| Variable | Scope | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | API | PostgreSQL connection string (Supabase Session Pooler in prod) |
+| `JWT_SECRET` | API | HS256 signing secret (16+ chars) |
+| `APP_ORIGIN`, `FRONTEND_ORIGIN` | API | Allowed CORS & WebSocket `Origin` URLs (comma-separated) |
+| `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_SECRET` | API | Optional controlled admin seed credentials |
+| `AI_PROVIDER` | API | `local` (deterministic) or `openai` (OpenAI-compatible endpoint) |
+| `AI_API_KEY`, `AI_BASE_URL`, `AI_*_MODEL` | API | External LLM endpoint config when `AI_PROVIDER=openai` |
+| `SIMULATOR_ENABLED`, `SIMULATOR_INTERVAL_MS`, `SIMULATOR_OVERS` | API | Continuous `demo` match simulator settings |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL` | Web | Backend HTTPS & `wss://` base URLs |
+
 ## API & WebSocket Endpoints
 
 - `GET /api/health` — Returns `{ "status": "ok" }`
@@ -80,12 +97,33 @@ Mobile-first, real-time cricket match centre featuring a continuously simulated 
   - **1/1 passed** (`tests/e2e/match-centre.spec.ts` covering signup, live WS feed, prediction, chat moderation, Ask the Match, mobile `375x812` overflow, and keyboard skip link)
 - Full typecheck & production build (`npm run typecheck`, `npm run build`): Passed across all 4 workspaces.
 
-## Deployment Notes (Persistent WS Required)
+## Deployment & Live URLs
 
-- **Backend (`apps/api`):** Must be hosted on a persistent Node.js host supporting WebSocket `Upgrade` headers and long-lived background loops (e.g., Railway, Render Web Service, Fly.io, or a VPS). Do **not** deploy `apps/api` as short-lived serverless functions.
-- **Database:** Managed PostgreSQL 18+ with `prisma migrate deploy` and `npm run db:seed`.
-- **Frontend (`apps/web`):** Deploy to Vercel or any Node/Next.js host with `NEXT_PUBLIC_API_URL` (`https://...`) and `NEXT_PUBLIC_WS_URL` (`wss://...`).
-- **Live URL Status:** Not yet publicly deployed (requires user hosting account & production credentials).
+- **Live Frontend (Vercel):** https://krikbuzz-live-beta.vercel.app
+- **Live Match Centre:** https://krikbuzz-live-beta.vercel.app/match/demo
+- **Live Backend API (Render):** https://krikbuzz-live-71lt.onrender.com (health: `/api/health`)
+- **Live WebSocket:** `wss://krikbuzz-live-71lt.onrender.com/ws`
+- **Database:** Supabase PostgreSQL (Session Pooler)
+
+### Free-Tier Limitations & Demo Access
+- **Render Free Spin-Down:** The backend sleeps after 15 minutes of inactivity; the first request after idle takes ~30–50s to wake the container and resume the live simulator.
+- **Safe Demo Access:** Public users can sign up at `/signup` (always assigned `fan` role) to test live predictions, moderated chat, and Ask the Match without needing privileged admin credentials.
+
+## Documentation Index
+
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture, Mermaid diagram, core invariants, and trade-offs
+- [TESTING.md](./TESTING.md) — Complete test commands, database isolation policy, and measured results
+- [AI_USAGE.md](./AI_USAGE.md) — AI models, fallback/grounding strategy, and 20-minute walkthrough outline
+
+## Screenshot Checklist (Evaluation)
+
+1. Landing page (`/`) showing live `demo` match card
+2. Match centre (`/match/demo`) with `LIVE` badge & scoreboard
+3. Ball-by-ball feed with sequence numbers & commentary
+4. Over prediction submission (`0-5`, `6-10`, `11+`) & live Cycle Leaderboard
+5. Fan chat approval & moderation (`422` rejection)
+6. Ask the Match grounded answer & unsupported-question refusal
+7. Mobile responsive viewport (`375x812`) with zero horizontal overflow
 
 ## AI Usage Log
 
