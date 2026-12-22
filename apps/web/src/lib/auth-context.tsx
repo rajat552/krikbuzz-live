@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { AuthUser } from './api-client';
+import { apiClient, type AuthUser } from './api-client';
 
 interface AuthState {
   token: string | null;
@@ -21,20 +21,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { token?: string; user?: AuthUser };
-        if (parsed.token && parsed.user) {
-          setToken(parsed.token);
-          setUser(parsed.user);
+    let active = true;
+    const hydrate = async () => {
+      try {
+        const raw = sessionStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { token?: string; user?: AuthUser };
+          if (parsed.token && parsed.user) {
+            setToken(parsed.token);
+            setUser(parsed.user);
+            // Verify token is still valid on the server
+            try {
+              const meRes = await apiClient.me(parsed.token);
+              if (active) {
+                setUser(meRes.user);
+              }
+            } catch {
+              if (active) {
+                setToken(null);
+                setUser(null);
+                sessionStorage.removeItem(STORAGE_KEY);
+              }
+            }
+          }
         }
+      } catch {
+        // Ignore corrupted sessionStorage
+      } finally {
+        if (active) setReady(true);
       }
-    } catch {
-      // Ignore corrupted sessionStorage
-    } finally {
-      setReady(true);
-    }
+    };
+    void hydrate();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const setSession = (nextToken: string, nextUser: AuthUser) => {
