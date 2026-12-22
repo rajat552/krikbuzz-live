@@ -14,13 +14,19 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertCircle,
+  Bell,
+  BellOff,
   CheckCircle2,
   Lock,
   MessageSquare,
+  Mic,
+  MicOff,
   RefreshCw,
   Send,
   Sparkles,
   Trophy,
+  Volume2,
+  VolumeX,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -29,12 +35,26 @@ import {
   ApiError,
   type ChatMessageDto,
   type CommentaryDto,
+  type InningsSummaryDto,
   WS_BASE_URL,
 } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 
 type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'stale';
 type MobileTab = 'feed' | 'predict' | 'chat' | 'ask';
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((e: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
 
 export default function MatchCentrePage() {
   const params = useParams<{ id: string }>();
@@ -47,15 +67,56 @@ export default function MatchCentrePage() {
   const [commentaries, setCommentaries] = useState<Record<number, CommentaryDto>>({});
   const [chatMessages, setChatMessages] = useState<ChatMessageDto[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
+  const [inningsSummary, setInningsSummary] = useState<InningsSummaryDto | null>(null);
   const [liveScore, setLiveScore] = useState<ScoreProjection | null>(null);
   const [liveCycle, setLiveCycle] = useState<number | null>(null);
   const [liveInnings, setLiveInnings] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<MobileTab>('feed');
+  const [wicketToast, setWicketToast] = useState<string | null>(null);
+  const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(false);
+  const [cachedOfflineScore, setCachedOfflineScore] = useState<{
+    name: string;
+    score: ScoreProjection;
+    savedAt: string;
+  } | null>(null);
 
   // Sequence tracking refs for race-free reducer
   const lastSeqRef = useRef<number>(0);
   const ballMapRef = useRef<Map<number, BallFrame>>(new Map());
   const gapFetchingRef = useRef<boolean>(false);
+  const wicketAlertsRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    wicketAlertsRef.current = wicketAlertsEnabled;
+  }, [wicketAlertsEnabled]);
+
+  // Register PWA Service Worker & load cached offline scorecard
+  useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    try {
+      const raw = localStorage.getItem(`krikbuzz_offline_score_${matchId}`);
+      if (raw) {
+        setCachedOfflineScore(JSON.parse(raw));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [matchId]);
+
+  // Sync mobile tab with URL hash (#predict, #chat, #ask)
+  useEffect(() => {
+    const syncHash = () => {
+      const h = window.location.hash.replace('#', '');
+      if (h === 'predict' || h === 'chat' || h === 'ask' || h === 'feed') {
+        setActiveTab(h);
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   // Initial queries
   const matchQuery = useQuery({
@@ -84,6 +145,11 @@ export default function MatchCentrePage() {
     queryFn: () => apiClient.getCommentaries(matchId),
   });
 
+  const summaryQuery = useQuery({
+    queryKey: ['summary', matchId],
+    queryFn: () => apiClient.getInningsSummary(matchId),
+  });
+
   // Hydrate initial REST data
   useEffect(() => {
     if (matchQuery.data?.match) {
@@ -91,8 +157,16 @@ export default function MatchCentrePage() {
       setLiveScore((prev) => prev ?? m.score);
       setLiveCycle((prev) => prev ?? m.currentCycle);
       setLiveInnings((prev) => prev ?? m.currentInnings);
+      try {
+        localStorage.setItem(
+          `krikbuzz_offline_score_${matchId}`,
+          JSON.stringify({ name: m.name, score: m.score, savedAt: new Date().toISOString() })
+        );
+      } catch {
+        // Ignore
+      }
     }
-  }, [matchQuery.data]);
+  }, [matchQuery.data, matchId]);
 
   useEffect(() => {
     if (leaderboardQuery.data?.leaderboard) {
@@ -118,31 +192,69 @@ export default function MatchCentrePage() {
     }
   }, [commentaryQuery.data]);
 
-  const applyOrderedBalls = useCallback((incoming: BallFrame[]) => {
-    if (incoming.length === 0) return;
-    let changed = false;
-    for (const frame of incoming) {
-      if (!ballMapRef.current.has(frame.seq)) {
-        ballMapRef.current.set(frame.seq, frame);
-        changed = true;
-      }
+  useEffect(() => {
+    if (summaryQuery.data?.summary) {
+      setInningsSummary(summaryQuery.data.summary);
     }
-    if (!changed) return;
+  }, [summaryQuery.data]);
 
-    // Advance contiguous cursor
-    while (ballMapRef.current.has(lastSeqRef.current + 1)) {
-      lastSeqRef.current += 1;
-      const latest = ballMapRef.current.get(lastSeqRef.current)!;
-      setLiveScore(latest.score);
-      setLiveCycle(latest.cycle);
-      setLiveInnings(latest.innings);
+  const notifyWicket = useCallback((frame: BallFrame) => {
+    if (!frame.isWicket) return;
+    const msg = `WICKET! ${frame.dismissedBatter ?? frame.batter} (${frame.wicketType?.replace('_', ' ') ?? 'out'}) — ${frame.score.runs}/${frame.score.wickets}`;
+    setWicketToast(msg);
+    setTimeout(() => setWicketToast((prev) => (prev === msg ? null : prev)), 6000);
+
+    if (
+      wicketAlertsRef.current &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted'
+    ) {
+      new Notification('Krikbuzz Live — Wicket!', { body: msg });
     }
-
-    const sortedDesc = Array.from(ballMapRef.current.values())
-      .sort((a, b) => b.seq - a.seq)
-      .slice(0, 120);
-    setBalls(sortedDesc);
   }, []);
+
+  const applyOrderedBalls = useCallback(
+    (incoming: BallFrame[], isLiveEvent = false) => {
+      if (incoming.length === 0) return;
+      let changed = false;
+      for (const frame of incoming) {
+        if (!ballMapRef.current.has(frame.seq)) {
+          ballMapRef.current.set(frame.seq, frame);
+          changed = true;
+        }
+      }
+      if (!changed) return;
+
+      while (ballMapRef.current.has(lastSeqRef.current + 1)) {
+        lastSeqRef.current += 1;
+        const latest = ballMapRef.current.get(lastSeqRef.current)!;
+        setLiveScore(latest.score);
+        setLiveCycle(latest.cycle);
+        setLiveInnings(latest.innings);
+        if (isLiveEvent && latest.isWicket) {
+          notifyWicket(latest);
+        }
+        try {
+          localStorage.setItem(
+            `krikbuzz_offline_score_${matchId}`,
+            JSON.stringify({
+              name: matchQuery.data?.match?.name ?? 'Demo Match',
+              score: latest.score,
+              savedAt: new Date().toISOString(),
+            })
+          );
+        } catch {
+          // Ignore
+        }
+      }
+
+      const sortedDesc = Array.from(ballMapRef.current.values())
+        .sort((a, b) => b.seq - a.seq)
+        .slice(0, 120);
+      setBalls(sortedDesc);
+    },
+    [matchId, matchQuery.data?.match?.name, notifyWicket]
+  );
 
   const fillGapFromRest = useCallback(
     async (sinceSeq: number) => {
@@ -150,7 +262,7 @@ export default function MatchCentrePage() {
       gapFetchingRef.current = true;
       try {
         const res = await apiClient.getBalls(matchId, sinceSeq);
-        applyOrderedBalls(res.balls);
+        applyOrderedBalls(res.balls, false);
       } catch {
         // Will retry on next reconnect or gap
       } finally {
@@ -167,7 +279,7 @@ export default function MatchCentrePage() {
       .getBalls(matchId, 0)
       .then((res) => {
         if (!cancelled) {
-          applyOrderedBalls(res.balls);
+          applyOrderedBalls(res.balls, false);
         }
       })
       .catch(() => {});
@@ -201,9 +313,8 @@ export default function MatchCentrePage() {
           if (frame.type === 'ball' && Number.isInteger(frame.seq)) {
             if (frame.seq <= lastSeqRef.current) return;
             if (frame.seq === lastSeqRef.current + 1) {
-              applyOrderedBalls([frame]);
+              applyOrderedBalls([frame], true);
             } else {
-              // Buffer and fill gap from REST
               ballMapRef.current.set(frame.seq, frame);
               void fillGapFromRest(lastSeqRef.current);
             }
@@ -234,6 +345,15 @@ export default function MatchCentrePage() {
             });
           } else if (frame.type === 'leaderboard') {
             setLeaderboard(frame.items);
+          } else if (frame.type === 'innings_summary') {
+            setInningsSummary({
+              cycle: frame.cycle,
+              innings: frame.innings,
+              battingTeam: frame.battingTeam,
+              scoreText: frame.scoreText,
+              highlights: [frame.highlights[0], frame.highlights[1], frame.highlights[2]],
+              createdAt: frame.createdAt,
+            });
           } else if (frame.type === 'match_state') {
             setLiveCycle(frame.cycle);
             setLiveInnings(frame.innings);
@@ -271,6 +391,17 @@ export default function MatchCentrePage() {
     };
   }, [matchId, applyOrderedBalls, fillGapFromRest]);
 
+  const handleToggleWicketAlerts = async () => {
+    if (wicketAlertsEnabled) {
+      setWicketAlertsEnabled(false);
+      return;
+    }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      await Notification.requestPermission().catch(() => {});
+    }
+    setWicketAlertsEnabled(true);
+  };
+
   // Prediction form state
   const [selectedOver, setSelectedOver] = useState<number | null>(null);
   const [predFeedback, setPredFeedback] = useState<{
@@ -280,12 +411,18 @@ export default function MatchCentrePage() {
   const [predSubmitting, setPredSubmitting] = useState(false);
 
   const openWindows = useMemo(
-    () => (predQuery.data?.windows ?? []).filter((w) => w.status === 'open').sort((a, b) => a.over - b.over),
+    () =>
+      (predQuery.data?.windows ?? [])
+        .filter((w) => w.status === 'open')
+        .sort((a, b) => a.over - b.over),
     [predQuery.data]
   );
 
   useEffect(() => {
-    if (openWindows.length > 0 && (!selectedOver || !openWindows.some((w) => w.over === selectedOver))) {
+    if (
+      openWindows.length > 0 &&
+      (!selectedOver || !openWindows.some((w) => w.over === selectedOver))
+    ) {
       setSelectedOver(openWindows[0].over);
     }
   }, [openWindows, selectedOver]);
@@ -340,16 +477,29 @@ export default function MatchCentrePage() {
     }
   };
 
-  // Ask the Match state
+  // Ask the Match + Voice Ask state
   const [askInput, setAskInput] = useState('');
   const [askAnswer, setAskAnswer] = useState<string | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
   const [askLoading, setAskLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const manualStopRef = useRef<boolean>(false);
+  const voiceTranscriptRef = useRef<string>('');
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.abort();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const submitAskQuestion = async (question: string) => {
     if (!token) return;
-    const q = askInput.trim();
+    const q = question.trim();
     if (!q) return;
     setAskError(null);
     setAskLoading(true);
@@ -363,6 +513,88 @@ export default function MatchCentrePage() {
     }
   };
 
+  const handleAsk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitAskQuestion(askInput);
+  };
+
+  const handleVoiceAsk = () => {
+    if (listening && recognitionRef.current) {
+      manualStopRef.current = true;
+      recognitionRef.current.abort();
+      recognitionRef.current = null;
+      setListening(false);
+      const captured = voiceTranscriptRef.current.trim();
+      if (captured) {
+        void submitAskQuestion(captured);
+      }
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setAskError('Voice recognition is not supported in this browser. Please type your question.');
+      return;
+    }
+
+    const rec = new SpeechRec();
+    rec.lang = 'en-US';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    manualStopRef.current = false;
+    voiceTranscriptRef.current = '';
+
+    rec.onresult = (event) => {
+      let combined = '';
+      for (let i = 0; i < event.results.length; i++) {
+        combined += event.results[i]?.[0]?.transcript ?? '';
+      }
+      const trimmed = combined.trim();
+      if (trimmed) {
+        voiceTranscriptRef.current = trimmed;
+        setAskInput(trimmed);
+      }
+    };
+    rec.onerror = (event) => {
+      setListening(false);
+      if (manualStopRef.current || event?.error === 'aborted') {
+        return;
+      }
+      setAskError('Could not capture voice input. Please try typing your question.');
+    };
+    rec.onend = () => {
+      setListening(false);
+      if (!manualStopRef.current && voiceTranscriptRef.current.trim()) {
+        void submitAskQuestion(voiceTranscriptRef.current);
+      }
+    };
+
+    recognitionRef.current = rec;
+    setAskError(null);
+    setListening(true);
+    rec.start();
+  };
+
+  const handleSpeakAnswer = () => {
+    if (!askAnswer || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (speaking || window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(askAnswer);
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utter);
+  };
+
   if (matchQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -374,18 +606,32 @@ export default function MatchCentrePage() {
 
   if (matchQuery.isError || !matchQuery.data?.match) {
     return (
-      <div role="alert" className="rounded-xl border border-red-500/40 bg-red-950/30 p-6 text-red-200">
-        <h1 className="text-lg font-bold">Match unavailable</h1>
-        <p className="mt-1 text-sm text-red-300">
-          {matchQuery.error instanceof Error ? matchQuery.error.message : 'Match not found.'}
-        </p>
-        <button
-          type="button"
-          onClick={() => matchQuery.refetch()}
-          className="mt-4 inline-flex items-center gap-1.5 rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
-        >
-          <RefreshCw className="h-3.5 w-3.5" /> Retry
-        </button>
+      <div className="space-y-4">
+        {cachedOfflineScore && (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-5 text-amber-100">
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
+              OFFLINE / STALE CACHED SCORECARD · Saved {new Date(cachedOfflineScore.savedAt).toLocaleTimeString()}
+            </div>
+            <h1 className="mt-1 text-xl font-bold">{cachedOfflineScore.name}</h1>
+            <div className="mt-2 text-3xl font-extrabold tabular-nums">
+              {cachedOfflineScore.score.runs}/{cachedOfflineScore.score.wickets} ({cachedOfflineScore.score.overs} ov)
+            </div>
+          </div>
+        )}
+
+        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-950/30 p-6 text-red-200">
+          <h2 className="text-lg font-bold">Match unavailable</h2>
+          <p className="mt-1 text-sm text-red-300">
+            {matchQuery.error instanceof Error ? matchQuery.error.message : 'Match not found.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => matchQuery.refetch()}
+            className="mt-4 inline-flex items-center gap-1.5 rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Retry
+          </button>
+        </div>
       </div>
     );
   }
@@ -395,7 +641,6 @@ export default function MatchCentrePage() {
   const cycle = liveCycle ?? match.currentCycle;
   const innings = liveInnings ?? match.currentInnings;
 
-  // Current over balls for OverProgress indicator
   const latestBall = balls[0];
   const currentOverNo = latestBall ? latestBall.over : 1;
   const currentOverBalls = balls
@@ -405,14 +650,34 @@ export default function MatchCentrePage() {
 
   return (
     <div className="space-y-6">
-      {/* Match Header & Scoreboard */}
+      {/* Live Wicket Toast */}
+      {wicketToast && (
+        <div
+          role="status"
+          className="flex items-center justify-between rounded-xl border border-red-500/50 bg-red-950/70 px-4 py-3 text-sm font-semibold text-red-100 shadow-lg"
+        >
+          <span>{wicketToast}</span>
+          <button
+            type="button"
+            onClick={() => setWicketToast(null)}
+            className="text-xs text-red-300 hover:text-white"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Cricbuzz-style Match Header & Scoreboard */}
       <section
         aria-label="Live Scoreboard"
-        className="rounded-2xl border border-[var(--border-subtle)] bg-gradient-to-br from-[var(--bg-surface)] to-[#0d1525] p-5 sm:p-6"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-gradient-to-br from-[var(--bg-surface)] to-[#0d1525] p-5 sm:p-6 shadow-lg"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+              <span className="rounded bg-[#009270]/25 px-2 py-0.5 text-emerald-300">
+                T20 LIVE
+              </span>
               <span>Cycle {cycle}</span>
               <span>·</span>
               <span>Innings {innings}</span>
@@ -423,41 +688,64 @@ export default function MatchCentrePage() {
                 </>
               )}
             </div>
-            <h1 className="mt-1 text-xl font-bold text-white sm:text-2xl">{match.name}</h1>
+            <h1 className="mt-1.5 text-xl font-extrabold text-white sm:text-2xl">{match.name}</h1>
           </div>
 
-          <div
-            aria-live="polite"
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
-              connStatus === 'live'
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                : connStatus === 'reconnecting' || connStatus === 'connecting'
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                  : 'border-red-500/40 bg-red-500/15 text-red-300'
-            }`}
-          >
-            {connStatus === 'live' ? (
-              <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>
-              {connStatus === 'live'
-                ? 'LIVE'
-                : connStatus === 'reconnecting'
-                  ? 'RECONNECTING'
-                  : connStatus === 'connecting'
-                    ? 'CONNECTING'
-                    : 'STALE / OFFLINE'}
-            </span>
-            <span className="tabular-nums opacity-80">#{lastSeqRef.current}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleWicketAlerts}
+              aria-pressed={wicketAlertsEnabled}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                wicketAlertsEnabled
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-slate-300 hover:text-white'
+              }`}
+            >
+              {wicketAlertsEnabled ? (
+                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{wicketAlertsEnabled ? 'Wicket Alerts On' : 'Wicket Alerts'}</span>
+            </button>
+
+            <div
+              aria-live="polite"
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+                connStatus === 'live'
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                  : connStatus === 'reconnecting' || connStatus === 'connecting'
+                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                    : 'border-red-500/40 bg-red-500/15 text-red-300'
+              }`}
+            >
+              {connStatus === 'live' ? (
+                <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {connStatus === 'live'
+                  ? 'LIVE'
+                  : connStatus === 'reconnecting'
+                    ? 'RECONNECTING'
+                    : connStatus === 'connecting'
+                      ? 'CONNECTING'
+                      : 'STALE / OFFLINE'}
+              </span>
+              <span className="tabular-nums opacity-80">#{lastSeqRef.current}</span>
+            </div>
           </div>
         </div>
 
         <div className="mt-5 flex flex-wrap items-end justify-between gap-6 border-t border-[var(--border-subtle)] pt-5">
           <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              {match.battingTeam?.name ?? 'Batting Team'}
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+              <span>{match.battingTeam?.name ?? 'Batting Team'}</span>
+              {match.bowlingTeam && (
+                <span className="text-slate-500">vs {match.bowlingTeam.shortName}</span>
+              )}
             </div>
             <div className="mt-1 flex items-baseline gap-3">
               <span className="text-4xl font-extrabold tabular-nums text-white sm:text-5xl">
@@ -470,7 +758,7 @@ export default function MatchCentrePage() {
             {latestBall && (
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
                 <span>
-                  Striker: <strong className="text-slate-200">{latestBall.batter}</strong>
+                  Striker: <strong className="text-slate-200">{latestBall.batter}*</strong>
                 </span>
                 <span>
                   Non-striker: <strong className="text-slate-200">{latestBall.nonStriker}</strong>
@@ -484,13 +772,13 @@ export default function MatchCentrePage() {
 
           <div className="flex flex-col items-start sm:items-end gap-2">
             <div className="text-xs text-slate-400">
-              Current Run Rate:{' '}
+              CRR:{' '}
               <span className="font-bold tabular-nums text-amber-300">
                 {score.runRate.toFixed(2)}
               </span>
             </div>
             {/* Over Progress */}
-            <div className="flex items-center gap-1.5" aria-label={`Over ${currentOverNo} progress`}>
+            <div className="flex flex-wrap items-center gap-1.5" aria-label={`Over ${currentOverNo} progress`}>
               <span className="mr-1 text-xs text-slate-400">Over {currentOverNo}:</span>
               {currentOverBalls.length === 0 ? (
                 <span className="text-xs text-slate-500">Waiting for first ball</span>
@@ -526,6 +814,34 @@ export default function MatchCentrePage() {
         </div>
       </section>
 
+      {/* G2: 3-Highlight Innings Summary */}
+      {inningsSummary && (
+        <section
+          aria-label="Innings Summary Highlights"
+          className="rounded-2xl border border-emerald-500/30 bg-[#0d1f1a] p-4 sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-emerald-300">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>
+                Innings Summary · Cycle {inningsSummary.cycle} Inn {inningsSummary.innings} (
+                {inningsSummary.battingTeam} {inningsSummary.scoreText})
+              </span>
+            </h2>
+          </div>
+          <ul className="mt-2.5 grid gap-2 sm:grid-cols-3">
+            {inningsSummary.highlights.map((h, i) => (
+              <li
+                key={i}
+                className="rounded-xl border border-emerald-500/20 bg-black/25 px-3 py-2 text-xs text-slate-200"
+              >
+                {h}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Mobile Tab Bar */}
       <div className="flex gap-1 overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 lg:hidden">
         {(
@@ -545,7 +861,7 @@ export default function MatchCentrePage() {
               onClick={() => setActiveTab(tab.id)}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                 active
-                  ? 'bg-emerald-600 text-white'
+                  ? 'bg-[#009270] text-white'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -560,6 +876,7 @@ export default function MatchCentrePage() {
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: Ball-by-ball Feed & Commentary */}
         <section
+          id="feed"
           aria-label="Ball-by-ball feed"
           className={`lg:col-span-7 space-y-4 ${activeTab === 'feed' ? 'block' : 'hidden lg:block'}`}
         >
@@ -650,6 +967,7 @@ export default function MatchCentrePage() {
         <div className="lg:col-span-5 space-y-6">
           {/* Predictions & Leaderboard */}
           <section
+            id="predict"
             aria-label="Predictions and Leaderboard"
             className={`space-y-4 ${activeTab === 'predict' ? 'block' : 'hidden lg:block'}`}
           >
@@ -676,7 +994,7 @@ export default function MatchCentrePage() {
                 </div>
               ) : (
                 <div className="mt-4 space-y-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-slate-400">Target Over:</span>
                     {openWindows.map((w) => (
                       <button
@@ -685,7 +1003,7 @@ export default function MatchCentrePage() {
                         onClick={() => setSelectedOver(w.over)}
                         className={`rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums ${
                           selectedOver === w.over
-                            ? 'bg-emerald-600 text-white'
+                            ? 'bg-[#009270] text-white'
                             : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-slate-300'
                         }`}
                       >
@@ -755,16 +1073,21 @@ export default function MatchCentrePage() {
 
               {/* Leaderboard */}
               <div className="mt-4 border-t border-[var(--border-subtle)] pt-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Cycle {cycle} Leaderboard
-                </h3>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Cycle {cycle} Leaderboard
+                  </h3>
+                  <Link href="/leaderboard" className="text-[11px] font-medium text-emerald-400 hover:underline">
+                    Full table →
+                  </Link>
+                </div>
                 {leaderboard.length === 0 ? (
                   <p className="mt-2 text-xs text-slate-500">
                     No settled predictions yet in this cycle.
                   </p>
                 ) : (
                   <ul className="mt-2 space-y-1.5 text-xs">
-                    {leaderboard.slice(0, 8).map((item) => (
+                    {leaderboard.slice(0, 5).map((item) => (
                       <li
                         key={item.userId}
                         className="flex items-center justify-between rounded-lg bg-[var(--bg-elevated)]/60 px-3 py-1.5"
@@ -788,6 +1111,7 @@ export default function MatchCentrePage() {
 
           {/* Fan Chat */}
           <section
+            id="chat"
             aria-label="Moderated Fan Chat"
             className={`${activeTab === 'chat' ? 'block' : 'hidden lg:block'}`}
           >
@@ -839,7 +1163,7 @@ export default function MatchCentrePage() {
                   <button
                     type="submit"
                     disabled={chatSending || !chatText.trim()}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#009270] px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Send</span>
@@ -856,8 +1180,9 @@ export default function MatchCentrePage() {
             </div>
           </section>
 
-          {/* Ask the Match */}
+          {/* Ask the Match + Voice Ask */}
           <section
+            id="ask"
             aria-label="Ask the Match"
             className={`${activeTab === 'ask' ? 'block' : 'hidden lg:block'}`}
           >
@@ -867,7 +1192,7 @@ export default function MatchCentrePage() {
                   <Sparkles className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                   Ask the Match
                 </h2>
-                <span className="text-[11px] text-slate-400">Grounded DB Q&amp;A</span>
+                <span className="text-[11px] text-slate-400">Grounded DB Q&amp;A · Voice</span>
               </div>
 
               {user ? (
@@ -886,6 +1211,27 @@ export default function MatchCentrePage() {
                       className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
                     />
                     <button
+                      type="button"
+                      onClick={handleVoiceAsk}
+                      aria-pressed={listening}
+                      aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+                      title={listening ? 'Listening — click to stop' : 'Click to start voice input'}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
+                        listening
+                          ? 'border-red-500 bg-red-600/25 text-red-200 animate-pulse'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {listening ? (
+                        <>
+                          <MicOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Stop</span>
+                        </>
+                      ) : (
+                        <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                    <button
                       type="submit"
                       disabled={askLoading || !askInput.trim()}
                       className="rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
@@ -901,8 +1247,29 @@ export default function MatchCentrePage() {
                   )}
 
                   {askAnswer && (
-                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-slate-200">
-                      {askAnswer}
+                    <div className="flex items-start justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-slate-200">
+                      <p>{askAnswer}</p>
+                      <button
+                        type="button"
+                        onClick={handleSpeakAnswer}
+                        aria-pressed={speaking}
+                        aria-label={speaking ? 'Stop reading answer aloud' : 'Read answer aloud'}
+                        title={speaking ? 'Speaking — click to stop' : 'Read answer aloud'}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs font-semibold transition ${
+                          speaking
+                            ? 'bg-red-500/20 text-red-200 animate-pulse'
+                            : 'text-emerald-300 hover:bg-emerald-500/20'
+                        }`}
+                      >
+                        {speaking ? (
+                          <>
+                            <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Stop</span>
+                          </>
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
                     </div>
                   )}
                 </form>
