@@ -65,23 +65,23 @@ export function Navbar() {
       <header className="sticky top-0 z-40 shadow-sm">
         {/* Primary Heritage Crimson Bar (#8B1E24) */}
         <div className="bg-[var(--color-primary)] text-[var(--color-text-inverse)]">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6">
-            <div className="flex items-center gap-6">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-2.5 py-2 sm:px-6 sm:py-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-6 min-w-0">
               <button
                 type="button"
                 aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={mobileOpen}
                 onClick={() => setMobileOpen((prev) => !prev)}
-                className="inline-flex items-center justify-center rounded p-1 text-white hover:bg-black/15 md:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex shrink-0 items-center justify-center rounded p-1 text-white hover:bg-black/15 md:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               </button>
 
               <Link
                 href="/"
-                className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
+                className="flex shrink-0 items-center gap-1.5 sm:gap-2 text-[15px] sm:text-xl font-extrabold tracking-tight text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white rounded whitespace-nowrap"
               >
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white text-[var(--color-primary)] font-black text-sm">
+                <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-white text-[var(--color-primary)] font-black text-xs sm:text-sm">
                   k
                 </span>
                 <span>
@@ -125,11 +125,11 @@ export function Navbar() {
               </nav>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {!ready ? (
                 <div className="h-8 w-24 animate-pulse rounded-full bg-white/20" />
               ) : user ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-[var(--color-text-primary)] shadow-sm">
                     <UserIcon className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
                     <span>{user.name}</span>
@@ -140,23 +140,23 @@ export function Navbar() {
                   <button
                     type="button"
                     onClick={logout}
-                    className="inline-flex items-center gap-1 rounded-full border border-white/40 bg-black/15 px-3 py-1 text-xs font-semibold text-white hover:bg-black/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/40 bg-black/15 px-3 py-1 text-xs font-semibold text-white hover:bg-black/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Sign out</span>
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                   <Link
                     href="/login"
-                    className="rounded-full px-3 py-1 text-xs sm:text-[13px] font-semibold text-white hover:bg-black/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="shrink-0 whitespace-nowrap rounded-full px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-[13px] font-semibold text-white hover:bg-black/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     Sign in
                   </Link>
                   <Link
                     href="/signup"
-                    className="rounded-full bg-white px-3.5 py-1 text-xs sm:text-[13px] font-bold text-[var(--color-primary)] shadow-sm hover:bg-[var(--color-primary-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="shrink-0 whitespace-nowrap rounded-full bg-white px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-[13px] font-bold text-[var(--color-primary)] shadow-sm hover:bg-[var(--color-primary-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     Sign up
                   </Link>
