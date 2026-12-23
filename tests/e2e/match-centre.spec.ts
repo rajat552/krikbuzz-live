@@ -9,8 +9,8 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
 
     // 1. Landing page, match ticker, & keyboard skip link
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Every delivery/i })).toBeVisible();
-    await expect(page.getByLabel('Match ticker and quick access')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Live Match Scorecards' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await page.keyboard.press('Tab');
     const skipLink = page.getByRole('link', { name: /Skip to main content/i });
     await expect(skipLink).toBeFocused();
@@ -28,9 +28,12 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
 
     await expect(page).toHaveURL(/\/match\/demo/, { timeout: 10_000 });
 
-    // 3. Live WebSocket badge & scoreboard
-    await expect(page.getByText('LIVE', { exact: true })).toBeVisible({ timeout: 10_000 });
+    // 3. Live WebSocket badge, scoreboard, & Live Scorecard tab
+    await expect(page.getByText('LIVE', { exact: true }).nth(1)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('region', { name: 'Live Scoreboard' })).toBeVisible();
+    await page.getByRole('button', { name: 'Live Scorecard' }).click();
+    await expect(page.getByRole('heading', { name: /Batting \(Cycle/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Ball-by-Ball' }).click();
 
     // 4. Prediction submission
     const predBtn = page.getByRole('button', { name: '6-10 runs' });
@@ -52,7 +55,7 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByText(/rejected by moderation/i)).toBeVisible({ timeout: 8000 });
 
-    // 6. Ask the Match (suggested question chip + unsupported)
+    // 6. Ask the Match (suggested grounded prompt chip + unsupported refusal)
     await page.getByRole('button', { name: 'What is the current score?' }).click();
     await page.getByRole('button', { name: 'Ask' }).click();
     await expect(page.getByText(/overs/i)).toBeVisible({ timeout: 5000 });
