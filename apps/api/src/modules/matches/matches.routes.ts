@@ -5,6 +5,7 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { authorizeRole } from '../../middleware/authorize-role.js';
 import { NotFoundError, ValidationError } from '../../shared/errors.js';
 import { serializeBallFrame } from './ball-serializer.js';
+import { getMatchPlayerStats } from './player-stats.service.js';
 import { getLatestCompletedInningsSummary } from './summary.service.js';
 import { matchSimulator } from '../simulator/simulator.service.js';
 
@@ -220,6 +221,16 @@ matchesRouter.get('/matches/:id/cycles', async (req, res, next) => {
         resultSummary: (c.resultSummary as { summary?: string } | null)?.summary ?? null,
       })),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/matches/:id/player-stats', async (req, res, next) => {
+  try {
+    const matchId = String(req.params.id);
+    const stats = await getMatchPlayerStats(matchId);
+    res.status(200).json(stats);
   } catch (err) {
     next(err);
   }
