@@ -126,22 +126,36 @@ export default function LeaderboardPage() {
             <Flame className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
           </div>
           {topBatter ? (
-            <div className="mt-2">
-              <p className="text-base font-extrabold text-[var(--color-text-primary)]">
-                {topBatter.name}
-                {topBatter.teamShortName && (
-                  <span className="ml-1.5 rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-secondary)]">
-                    {topBatter.teamShortName}
-                  </span>
-                )}
-              </p>
-              <p className="mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
-                <strong className="text-sm font-extrabold text-[var(--color-primary)]">
-                  {topBatter.runs}
-                </strong>{' '}
-                runs ({topBatter.balls}b · {topBatter.fours}×4, {topBatter.sixes}×6 · SR{' '}
-                {topBatter.strikeRate.toFixed(1)})
-              </p>
+            <div className="mt-2 flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white"
+                style={{ backgroundColor: topBatter.teamColor || '#8B1E24' }}
+              >
+                {topBatter.name
+                  .split(' ')
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-base font-extrabold text-[var(--color-text-primary)]">
+                  {topBatter.name}
+                  {topBatter.teamShortName && (
+                    <span className="ml-1.5 rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-secondary)]">
+                      {topBatter.teamShortName}
+                    </span>
+                  )}
+                </p>
+                <p className="mt-0.5 text-xs tabular-nums text-[var(--color-text-secondary)]">
+                  <strong className="text-sm font-extrabold text-[var(--color-primary)]">
+                    {topBatter.runs}
+                  </strong>{' '}
+                  runs ({topBatter.balls}b · {topBatter.fours}×4, {topBatter.sixes}×6 · SR{' '}
+                  {topBatter.strikeRate.toFixed(1)})
+                </p>
+              </div>
             </div>
           ) : (
             <p className="mt-2 text-xs text-[var(--color-text-muted)]">Waiting for first delivery...</p>
@@ -156,22 +170,36 @@ export default function LeaderboardPage() {
             <Target className="h-4 w-4 text-[var(--color-secondary)]" aria-hidden="true" />
           </div>
           {topBowler ? (
-            <div className="mt-2">
-              <p className="text-base font-extrabold text-[var(--color-text-primary)]">
-                {topBowler.name}
-                {topBowler.teamShortName && (
-                  <span className="ml-1.5 rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-secondary)]">
-                    {topBowler.teamShortName}
-                  </span>
-                )}
-              </p>
-              <p className="mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
-                <strong className="text-sm font-extrabold text-[var(--color-secondary)]">
-                  {topBowler.wickets}
-                </strong>{' '}
-                {topBowler.wickets === 1 ? 'wicket' : 'wickets'} ({topBowler.overs} ov ·{' '}
-                {topBowler.runsConceded} runs · Econ {topBowler.economy.toFixed(2)})
-              </p>
+            <div className="mt-2 flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white"
+                style={{ backgroundColor: topBowler.teamColor || '#0F5E6E' }}
+              >
+                {topBowler.name
+                  .split(' ')
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-base font-extrabold text-[var(--color-text-primary)]">
+                  {topBowler.name}
+                  {topBowler.teamShortName && (
+                    <span className="ml-1.5 rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-secondary)]">
+                      {topBowler.teamShortName}
+                    </span>
+                  )}
+                </p>
+                <p className="mt-0.5 text-xs tabular-nums text-[var(--color-text-secondary)]">
+                  <strong className="text-sm font-extrabold text-[var(--color-secondary)]">
+                    {topBowler.wickets}
+                  </strong>{' '}
+                  {topBowler.wickets === 1 ? 'wicket' : 'wickets'} ({topBowler.overs} ov ·{' '}
+                  {topBowler.runsConceded} runs · Econ {topBowler.economy.toFixed(2)})
+                </p>
+              </div>
             </div>
           ) : (
             <p className="mt-2 text-xs text-[var(--color-text-muted)]">Waiting for bowling spells...</p>
