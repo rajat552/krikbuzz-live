@@ -1,6 +1,35 @@
 # Krikbuzz Live
 
-A real-time cricket match centre with live scores, ball-by-ball commentary, over predictions, fan chat, and grounded AI Q&A.
+```text
+██╗  ██╗██████╗ ██╗██╗  ██╗██████╗ ██╗   ██╗███████╗███████╗    ██╗     ██╗██╗   ██╗███████╗
+██║ ██╔╝██╔══██╗██║██║ ██╔╝██╔══██╗██║   ██║╚══███╔╝╚══███╔╝    ██║     ██║██║   ██║██╔════╝
+█████╔╝ ██████╔╝██║█████╔╝ ██████╔╝██║   ██║  ███╔╝   ███╔╝     ██║     ██║██║   ██║█████╗
+██╔═██╗ ██╔══██╗██║██╔═██╗ ██╔══██╗██║   ██║ ███╔╝   ███╔╝      ██║     ██║╚██╗ ██╔╝██╔══╝
+██║  ██╗██║  ██║██║██║  ██╗██████╔╝╚██████╔╝███████╗███████╗    ███████╗██║ ╚████╔╝ ███████╗
+╚═╝  ╚═╝╚═╝  ╚═╝╚═╝╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝╚══════╝    ╚══════╝╚═╝  ╚═══╝  ╚══════╝
+```
+
+<div align="center">
+
+### Real-Time Cricket Match Centre with Ordered WebSocket Replay, Predictions, Fan Chat & Grounded AI
+
+**Full Stack Developer · Build — Live Cricket Match Centre with AI**
+
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-353535?style=flat-square&logo=express)
+![WebSocket](https://img.shields.io/badge/WebSocket-Raw_ws-0F5E6E?style=flat-square)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791?style=flat-square&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-6-2D3748?style=flat-square&logo=prisma)
+![Tests](https://img.shields.io/badge/Tests-22%2F22_Passed-15693F?style=flat-square)
+![Playwright](https://img.shields.io/badge/E2E-Playwright_Pass-15693F?style=flat-square)
+![WS Benchmark](https://img.shields.io/badge/50--Client_WS-Max_182ms-8B1E24?style=flat-square)
+
+[🚀 Live Demo (Vercel)](#-live-demo) · [📸 Screenshots](#-screenshots) · [✨ Features](#-features) · [🏗️ Architecture](./ARCHITECTURE.md) · [⚡ Quick Start](#-getting-started-local-setup) · [📡 API & WS](#-api-documentation) · [🧪 Testing](#-testing)
+
+</div>
+
+---
 
 ## Introduction
 
