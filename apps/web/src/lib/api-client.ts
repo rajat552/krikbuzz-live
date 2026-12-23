@@ -177,6 +177,67 @@ export interface MatchPlayerStatsDto {
   };
 }
 
+export interface InningsScorecardDto {
+  inningsNo: number;
+  status: string;
+  battingTeam: { shortName: string; name: string; color: string };
+  bowlingTeam: { shortName: string; name: string; color: string };
+  score: ScoreProjection;
+  extrasBreakdown: {
+    total: number;
+    wides: number;
+    noballs: number;
+    byes: number;
+    legByes: number;
+    penalties: number;
+  };
+  batting: Array<{
+    name: string;
+    runs: number;
+    balls: number;
+    fours: number;
+    sixes: number;
+    strikeRate: number;
+    dismissalText: string;
+  }>;
+  bowling: Array<{
+    name: string;
+    overs: string;
+    runsConceded: number;
+    wickets: number;
+    economy: number;
+  }>;
+  fallOfWickets: Array<{
+    wicketNo: number;
+    scoreRuns: number;
+    overs: string;
+    batterName: string;
+    wicketType: string;
+  }>;
+  overSummaries: Array<{
+    overNo: number;
+    bowlerName: string;
+    runs: number;
+    wickets: number;
+    cumulativeScore: string;
+    balls: Array<{
+      seq: number;
+      label: string;
+      isLegal: boolean;
+      isWicket: boolean;
+      batterRuns: number;
+      wideRuns: number;
+      noballRuns: number;
+      totalRuns: number;
+    }>;
+  }>;
+}
+
+export interface MatchScorecardDto {
+  cycle: number;
+  innings: InningsScorecardDto[];
+}
+
 export const apiClient = {
   signup: (body: SignupRequest) =>
     request<{ token: string; user: AuthUser }>('/api/auth/signup', {
@@ -211,6 +272,9 @@ export const apiClient = {
 
   getPlayerStats: (id: string) =>
     request<MatchPlayerStatsDto>(`/api/matches/${id}/player-stats`),
+
+  getMatchScorecard: (id: string) =>
+    request<MatchScorecardDto>(`/api/matches/${id}/scorecard`),
 
   getHealth: () => request<{ status: string }>('/api/health'),
 
