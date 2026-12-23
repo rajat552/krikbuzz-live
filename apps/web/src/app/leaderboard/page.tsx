@@ -1,39 +1,111 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ArrowRight, RefreshCw, Trophy } from 'lucide-react';
+import { ArrowRight, Award, Flame, RefreshCw, Target, Trophy } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 
+type StatsScope = 'cycle' | 'overall';
+type StatsTab = 'batting' | 'bowling' | 'predictions';
+
 export default function LeaderboardPage() {
-  const { data, isLoading, isError, refetch } = useQuery({
+  const [scope, setScope] = useState<StatsScope>('cycle');
+  const [activeTab, setActiveTab] = useState<StatsTab>('batting');
+
+  const leaderboardQuery = useQuery({
     queryKey: ['leaderboard', 'demo'],
     queryFn: () => apiClient.getLeaderboard('demo'),
     refetchInterval: 5000,
   });
 
+  const overallLeaderboardQuery = useQuery({
+    queryKey: ['leaderboard-overall', 'demo'],
+    queryFn: () => apiClient.getOverallLeaderboard('demo'),
+    refetchInterval: 10000,
+  });
+
+  const playerStatsQuery = useQuery({
+    queryKey: ['player-stats', 'demo'],
+    queryFn: () => apiClient.getPlayerStats('demo'),
+    refetchInterval: 5000,
+  });
+
+  const handleRefresh = () => {
+    void leaderboardQuery.refetch();
+    void overallLeaderboardQuery.refetch();
+    void playerStatsQuery.refetch();
+  };
+
+  const statsBucket =
+    scope === 'cycle' ? playerStatsQuery.data?.currentCycle : playerStatsQuery.data?.overall;
+  const battingRows = statsBucket?.batting ?? [];
+  const bowlingRows = statsBucket?.bowling ?? [];
+  const topBatter = battingRows[0] ?? null;
+  const topBowler = bowlingRows[0] ?? null;
+
+  const predictionRows =
+    scope === 'cycle'
+      ? leaderboardQuery.data?.leaderboard ?? []
+      : overallLeaderboardQuery.data?.leaderboard ?? [];
+
+  const isLoading = playerStatsQuery.isLoading || leaderboardQuery.isLoading;
+  const isError = playerStatsQuery.isError && leaderboardQuery.isError;
+  const cycleNo = playerStatsQuery.data?.cycle ?? leaderboardQuery.data?.cycle;
+
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5">
+      {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-extrabold text-[var(--color-text-primary)]">
             <Trophy className="h-5 w-5 text-[var(--color-accent)]" aria-hidden="true" />
-            <span>Prediction Leaderboard</span>
+            <span>Match Stats &amp; Leaderboards</span>
           </h1>
           <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
-            {data ? `Cycle ${data.cycle} rankings` : 'Current cycle rankings'} · 10 pts exact bucket, 3 pts adjacent.
+            {cycleNo ? `Cycle ${cycleNo}` : 'Live match'} · Grounded batting, bowling, and fan prediction standings.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Statistics scope"
+            className="inline-flex rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-0.5 text-xs font-semibold"
+          >
+            <button
+              type="button"
+              onClick={() => setScope('cycle')}
+              className={`rounded px-2.5 py-1 transition-colors ${
+                scope === 'cycle'
+                  ? 'bg-[var(--color-primary)] text-white'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+              }`}
+            >
+              Current Cycle
+            </button>
+            <button
+              type="button"
+              onClick={() => setScope('overall')}
+              className={`rounded px-2.5 py-1 transition-colors ${
+                scope === 'overall'
+                  ? 'bg-[var(--color-primary)] text-white'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+              }`}
+            >
+              All-Time
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => refetch()}
+            onClick={handleRefresh}
             className="inline-flex items-center gap-1.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Refresh</span>
           </button>
+
           <Link
             href="/match/demo#predict"
             className="inline-flex items-center gap-1.5 rounded bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)]"
@@ -44,58 +116,327 @@ export default function LeaderboardPage() {
         </div>
       </div>
 
+      {/* Top Performer Highlight Cards */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-accent)]">
+              Top Run Scorer
+            </span>
+            <Flame className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
+          </div>
+          {topBatter ? (
+            <div className="mt-2">
+              <p className="text-base font-extrabold text-[var(--color-text-primary)]">
+                {topBatter.name}
+                {topBatter.teamShortName && (
+                  <span className="ml-1.5 rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-secondary)]">
+                    {topBatter.teamShortName}
+                  </span>
+                )}
+              </p>
+              <p className="mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
+                <strong className="text-sm font-extrabold text-[var(--color-primary)]">
+                  {topBatter.runs}
+                </strong>{' '}
+                runs ({topBatter.balls}b · {topBatter.fours}×4, {topBatter.sixes}×6 · SR{' '}
+                {topBatter.strikeRate.toFixed(1)})
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-[var(--color-text-muted)]">Waiting for first delivery...</p>
+          )}
+        </div>
+
+        <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-secondary)]">
+              Top Wicket Taker
+            </span>
+            <Target className="h-4 w-4 text-[var(--color-secondary)]" aria-hidden="true" />
+          </div>
+          {topBowler ? (
+            <div className="mt-2">
+              <p className="text-base font-extrabold text-[var(--color-text-primary)]">
+                {topBowler.name}
+                {topBowler.teamShortName && (
+                  <span className="ml-1.5 rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-secondary)]">
+                    {topBowler.teamShortName}
+                  </span>
+                )}
+              </p>
+              <p className="mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
+                <strong className="text-sm font-extrabold text-[var(--color-secondary)]">
+                  {topBowler.wickets}
+                </strong>{' '}
+                {topBowler.wickets === 1 ? 'wicket' : 'wickets'} ({topBowler.overs} ov ·{' '}
+                {topBowler.runsConceded} runs · Econ {topBowler.economy.toFixed(2)})
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-[var(--color-text-muted)]">Waiting for bowling spells...</p>
+          )}
+        </div>
+
+        <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+              Prediction Leader
+            </span>
+            <Award className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+          </div>
+          {predictionRows[0] ? (
+            <div className="mt-2">
+              <p className="text-base font-extrabold text-[var(--color-text-primary)]">
+                {predictionRows[0].name}
+              </p>
+              <p className="mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
+                <strong className="text-sm font-extrabold text-[var(--color-primary)]">
+                  {predictionRows[0].points}
+                </strong>{' '}
+                pts ({predictionRows[0].exactCount ?? 0} exact hits)
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-[var(--color-text-muted)]">
+              {scope === 'cycle' && (overallLeaderboardQuery.data?.leaderboard.length ?? 0) > 0
+                ? 'No settled predictions in current cycle yet — switch to All-Time.'
+                : 'Predict an over on Match Centre to take #1.'}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Category Tabs */}
+      <div
+        role="tablist"
+        aria-label="Leaderboard categories"
+        className="flex flex-wrap gap-2 border-b border-[var(--color-border)] pb-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'batting'}
+          onClick={() => setActiveTab('batting')}
+          className={`rounded-md px-3.5 py-2 text-xs font-bold transition-colors ${
+            activeTab === 'batting'
+              ? 'bg-[var(--color-primary)] text-white'
+              : 'bg-[var(--color-surface)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:text-[var(--color-text-primary)]'
+          }`}
+        >
+          Top Run Scorers ({battingRows.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'bowling'}
+          onClick={() => setActiveTab('bowling')}
+          className={`rounded-md px-3.5 py-2 text-xs font-bold transition-colors ${
+            activeTab === 'bowling'
+              ? 'bg-[var(--color-primary)] text-white'
+              : 'bg-[var(--color-surface)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:text-[var(--color-text-primary)]'
+          }`}
+        >
+          Top Wicket Takers ({bowlingRows.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'predictions'}
+          onClick={() => setActiveTab('predictions')}
+          className={`rounded-md px-3.5 py-2 text-xs font-bold transition-colors ${
+            activeTab === 'predictions'
+              ? 'bg-[var(--color-primary)] text-white'
+              : 'bg-[var(--color-surface)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:text-[var(--color-text-primary)]'
+          }`}
+        >
+          Fan Predictions ({predictionRows.length})
+        </button>
+      </div>
+
       {isLoading && (
-        <div className="h-64 animate-pulse rounded-md bg-[var(--color-surface)] border border-[var(--color-border)]" />
+        <div className="h-64 animate-pulse rounded-md border border-[var(--color-border)] bg-[var(--color-surface)]" />
       )}
 
       {isError && (
-        <div role="alert" className="rounded-md border border-red-300 bg-[var(--color-danger-soft)] p-5 text-sm text-[var(--color-danger)]">
+        <div
+          role="alert"
+          className="rounded-md border border-red-300 bg-[var(--color-danger-soft)] p-5 text-sm text-[var(--color-danger)]"
+        >
           Unable to load leaderboard. Please try again.
         </div>
       )}
 
-      {data && data.leaderboard.length === 0 && (
-        <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center shadow-xs">
-          <p className="text-sm text-[var(--color-text-secondary)]">
-            No settled predictions yet in Cycle {data.cycle}.
-          </p>
-          <Link
-            href="/match/demo#predict"
-            className="mt-4 inline-flex items-center gap-1.5 rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)]"
-          >
-            Predict Next Over
-          </Link>
+      {/* Batting Leaderboard Table */}
+      {!isLoading && !isError && activeTab === 'batting' && (
+        <div className="overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs">
+          {battingRows.length === 0 ? (
+            <div className="p-8 text-center text-sm text-[var(--color-text-secondary)]">
+              No batting deliveries recorded yet.
+            </div>
+          ) : (
+            <table className="w-full min-w-[540px] text-left text-sm">
+              <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                <tr>
+                  <th className="px-4 py-3">#</th>
+                  <th className="px-4 py-3">Batter</th>
+                  <th className="px-4 py-3">Team</th>
+                  <th className="px-4 py-3 text-right">R</th>
+                  <th className="px-4 py-3 text-right">B</th>
+                  <th className="px-4 py-3 text-right">4s</th>
+                  <th className="px-4 py-3 text-right">6s</th>
+                  <th className="px-4 py-3 text-right">SR</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)]">
+                {battingRows.map((row, idx) => (
+                  <tr key={row.name} className="hover:bg-[var(--color-surface-elevated)]">
+                    <td className="px-4 py-3 font-extrabold tabular-nums text-[var(--color-primary)]">
+                      {idx + 1}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-[var(--color-text-primary)]">
+                      {row.name}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-block rounded bg-[var(--color-surface-elevated)] px-2 py-0.5 text-xs font-bold text-[var(--color-text-secondary)]">
+                        {row.teamShortName ?? '—'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
+                      {row.runs}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-text-secondary)]">
+                      {row.balls}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-text-secondary)]">
+                      {row.fours}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-text-secondary)]">
+                      {row.sixes}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
+                      {row.strikeRate.toFixed(1)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 
-      {data && data.leaderboard.length > 0 && (
-        <div className="overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
-              <tr>
-                <th className="px-5 py-3">Rank</th>
-                <th className="px-5 py-3">Fan</th>
-                <th className="px-5 py-3 text-right">Exact Hits</th>
-                <th className="px-5 py-3 text-right">Points</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--color-border)]">
-              {data.leaderboard.map((row) => (
-                <tr key={row.userId} className="hover:bg-[var(--color-surface-elevated)]">
-                  <td className="px-5 py-3.5 font-extrabold tabular-nums text-[var(--color-primary)]">
-                    #{row.rank}
-                  </td>
-                  <td className="px-5 py-3.5 font-semibold text-[var(--color-text-primary)]">{row.name}</td>
-                  <td className="px-5 py-3.5 text-right tabular-nums text-[var(--color-text-secondary)]">
-                    {row.exactCount ?? 0}
-                  </td>
-                  <td className="px-5 py-3.5 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
-                    {row.points}
-                  </td>
+      {/* Bowling Leaderboard Table */}
+      {!isLoading && !isError && activeTab === 'bowling' && (
+        <div className="overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs">
+          {bowlingRows.length === 0 ? (
+            <div className="p-8 text-center text-sm text-[var(--color-text-secondary)]">
+              No bowling spells recorded yet.
+            </div>
+          ) : (
+            <table className="w-full min-w-[540px] text-left text-sm">
+              <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                <tr>
+                  <th className="px-4 py-3">#</th>
+                  <th className="px-4 py-3">Bowler</th>
+                  <th className="px-4 py-3">Team</th>
+                  <th className="px-4 py-3 text-right">O</th>
+                  <th className="px-4 py-3 text-right">R</th>
+                  <th className="px-4 py-3 text-right">W</th>
+                  <th className="px-4 py-3 text-right">Econ</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)]">
+                {bowlingRows.map((row, idx) => (
+                  <tr key={row.name} className="hover:bg-[var(--color-surface-elevated)]">
+                    <td className="px-4 py-3 font-extrabold tabular-nums text-[var(--color-secondary)]">
+                      {idx + 1}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-[var(--color-text-primary)]">
+                      {row.name}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-block rounded bg-[var(--color-surface-elevated)] px-2 py-0.5 text-xs font-bold text-[var(--color-text-secondary)]">
+                        {row.teamShortName ?? '—'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-text-secondary)]">
+                      {row.overs}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-text-secondary)]">
+                      {row.runsConceded}
+                    </td>
+                    <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[var(--color-secondary)]">
+                      {row.wickets}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
+                      {row.economy.toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* Fan Prediction Leaderboard Table */}
+      {!isLoading && !isError && activeTab === 'predictions' && (
+        <div className="overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs">
+          {predictionRows.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-sm text-[var(--color-text-secondary)]">
+                {scope === 'cycle'
+                  ? `No settled predictions yet in Cycle ${cycleNo ?? 'current'}.`
+                  : 'No settled predictions recorded yet.'}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {scope === 'cycle' && (overallLeaderboardQuery.data?.leaderboard.length ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setScope('overall')}
+                    className="inline-flex items-center gap-1.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-4 py-2 text-xs font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)]"
+                  >
+                    View All-Time Fan Standings
+                  </button>
+                )}
+                <Link
+                  href="/match/demo#predict"
+                  className="inline-flex items-center gap-1.5 rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)]"
+                >
+                  Predict Next Over
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                <tr>
+                  <th className="px-5 py-3">Rank</th>
+                  <th className="px-5 py-3">Fan</th>
+                  <th className="px-5 py-3 text-right">Exact Hits</th>
+                  <th className="px-5 py-3 text-right">Points</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)]">
+                {predictionRows.map((row) => (
+                  <tr key={row.userId} className="hover:bg-[var(--color-surface-elevated)]">
+                    <td className="px-5 py-3.5 font-extrabold tabular-nums text-[var(--color-primary)]">
+                      #{row.rank}
+                    </td>
+                    <td className="px-5 py-3.5 font-semibold text-[var(--color-text-primary)]">
+                      {row.name}
+                    </td>
+                    <td className="px-5 py-3.5 text-right tabular-nums text-[var(--color-text-secondary)]">
+                      {row.exactCount ?? 0}
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
+                      {row.points}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
     </div>
