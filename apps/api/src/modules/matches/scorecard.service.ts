@@ -1,0 +1,272 @@
+import { buildScoreProjection, formatOvers } from '@krikbuzz/cricket-domain';
+import { prisma } from '../../db/client.js';
+import { NotFoundError } from '../../shared/errors.js';
+
+export interface ScorecardBatterRow {
+  name: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number;
+  dismissalText: string;
+}
+
+export interface ScorecardBowlerRow {
+  name: string;
+  overs: string;
+  runsConceded: number;
+  wickets: number;
+  economy: number;
+}
+
+export interface FallOfWicketItem {
+  wicketNo: number;
+  scoreRuns: number;
+  overs: string;
+  batterName: string;
+  wicketType: string;
+}
+
+export interface OverSummaryBall {
+  seq: number;
+  label: string;
+  isLegal: boolean;
+  isWicket: boolean;
+  batterRuns: number;
+  wideRuns: number;
+  noballRuns: number;
+  totalRuns: number;
+}
+
+export interface OverSummaryItem {
+  overNo: number;
+  bowlerName: string;
+  runs: number;
+  wickets: number;
+  cumulativeScore: string;
+  balls: OverSummaryBall[];
+}
+
+export interface InningsScorecard {
+  inningsNo: number;
+  status: string;
+  battingTeam: { shortName: string; name: string; color: string };
+  bowlingTeam: { shortName: string; name: string; color: string };
+  score: ReturnType<typeof buildScoreProjection>;
+  extrasBreakdown: {
+    total: number;
+    wides: number;
+    noballs: number;
+    byes: number;
+    legByes: number;
+    penalties: number;
+  };
+  batting: ScorecardBatterRow[];
+  bowling: ScorecardBowlerRow[];
+  fallOfWickets: FallOfWicketItem[];
+  overSummaries: OverSummaryItem[];
+}
+
+function formatDismissal(wicketType: string | null, bowlerName: string): string {
+  switch (wicketType) {
+    case 'bowled':
+      return `b ${bowlerName}`;
+    case 'lbw':
+      return `lbw b ${bowlerName}`;
+    case 'caught':
+      return `c field b ${bowlerName}`;
+    case 'stumped':
+      return `st wk b ${bowlerName}`;
+    case 'run_out':
+    case 'run out':
+      return 'run out';
+    default:
+      return wicketType ? `${wicketType.replace('_', ' ')} (${bowlerName})` : `out (${bowlerName})`;
+  }
+}
+
+export async function getMatchScorecard(matchId: string): Promise<{
+  cycle: number;
+  innings: InningsScorecard[];
+}> {
+  const match = await prisma.match.findUnique({
+    where: { id: matchId },
+    select: { id: true, currentCycleNo: true },
+  });
+  if (!match) {
+    throw new NotFoundError('Match not found.');
+  }
+
+  const inningsRows = await prisma.innings.findMany({
+    where: { matchId, cycleNo: match.currentCycleNo },
+    include: {
+      battingTeam: { select: { shortName: true, name: true, color: true } },
+      bowlingTeam: { select: { shortName: true, name: true, color: true } },
+    },
+    orderBy: { inningsNo: 'asc' },
+  });
+
+  const allBalls = await prisma.ball.findMany({
+    where: { matchId, cycleNo: match.currentCycleNo },
+    orderBy: { seq: 'asc' },
+  });
+
+  const inningsCards: InningsScorecard[] = inningsRows.map((inn) => {
+    const balls = allBalls.filter((b) => b.inningsNo === inn.inningsNo);
+
+    const batterMap = new Map<
+      string,
+      { runs: number; balls: number; fours: number; sixes: number; dismissalText: string }
+    >();
+    const bowlerMap = new Map<
+      string,
+      { legalBalls: number; runsConceded: number; wickets: number }
+    >();
+    const fallOfWickets: FallOfWicketItem[] = [];
+    const overMap = new Map<number, OverSummaryItem>();
+
+    let wides = 0;
+    let noballs = 0;
+    let byes = 0;
+    let legByes = 0;
+    let penalties = 0;
+
+    for (const b of balls) {
+      wides += b.wideRuns;
+      noballs += b.noballRuns;
+      byes += b.byeRuns;
+      legByes += b.legbyeRuns;
+      penalties += b.penaltyRuns;
+
+      // Ensure striker & non-striker appear in batting order
+      if (!batterMap.has(b.strikerName)) {
+        batterMap.set(b.strikerName, {
+          runs: 0,
+          balls: 0,
+          fours: 0,
+          sixes: 0,
+          dismissalText: 'not out',
+        });
+      }
+      if (!batterMap.has(b.nonStrikerName)) {
+        batterMap.set(b.nonStrikerName, {
+          runs: 0,
+          balls: 0,
+          fours: 0,
+          sixes: 0,
+          dismissalText: 'not out',
+        });
+      }
+
+      const bat = batterMap.get(b.strikerName)!;
+      bat.runs += b.batterRuns;
+      if (b.wideRuns === 0) bat.balls += 1;
+      if (b.batterRuns === 4) bat.fours += 1;
+      if (b.batterRuns === 6) bat.sixes += 1;
+
+      if (b.isWicket) {
+        const outName = b.dismissedBatterName ?? b.strikerName;
+        const outEntry = batterMap.get(outName);
+        if (outEntry) {
+          outEntry.dismissalText = formatDismissal(b.wicketType, b.bowlerName);
+        }
+        fallOfWickets.push({
+          wicketNo: b.scoreWickets,
+          scoreRuns: b.scoreRuns,
+          overs: formatOvers(b.scoreLegalBalls),
+          batterName: outName,
+          wicketType: b.wicketType ?? 'out',
+        });
+      }
+
+      if (!bowlerMap.has(b.bowlerName)) {
+        bowlerMap.set(b.bowlerName, { legalBalls: 0, runsConceded: 0, wickets: 0 });
+      }
+      const bowl = bowlerMap.get(b.bowlerName)!;
+      if (b.isLegal) bowl.legalBalls += 1;
+      bowl.runsConceded += b.batterRuns + b.wideRuns + b.noballRuns;
+      if (b.isWicket && b.wicketType !== 'run_out' && b.wicketType !== 'run out') {
+        bowl.wickets += 1;
+      }
+
+      // Over-by-over summary
+      let ov = overMap.get(b.overNo);
+      if (!ov) {
+        ov = {
+          overNo: b.overNo,
+          bowlerName: b.bowlerName,
+          runs: 0,
+          wickets: 0,
+          cumulativeScore: `${b.scoreRuns}/${b.scoreWickets}`,
+          balls: [],
+        };
+        overMap.set(b.overNo, ov);
+      }
+      ov.runs += b.totalRuns;
+      if (b.isWicket) ov.wickets += 1;
+      ov.cumulativeScore = `${b.scoreRuns}/${b.scoreWickets}`;
+      ov.balls.push({
+        seq: Number(b.seq),
+        label: b.isWicket
+          ? 'W'
+          : b.wideRuns > 0
+            ? `${b.totalRuns}wd`
+            : b.noballRuns > 0
+              ? `${b.totalRuns}nb`
+              : String(b.totalRuns),
+        isLegal: b.isLegal,
+        isWicket: b.isWicket,
+        batterRuns: b.batterRuns,
+        wideRuns: b.wideRuns,
+        noballRuns: b.noballRuns,
+        totalRuns: b.totalRuns,
+      });
+    }
+
+    const batting: ScorecardBatterRow[] = Array.from(batterMap.entries()).map(([name, st]) => ({
+      name,
+      runs: st.runs,
+      balls: st.balls,
+      fours: st.fours,
+      sixes: st.sixes,
+      strikeRate: st.balls > 0 ? Number(((st.runs / st.balls) * 100).toFixed(1)) : 0,
+      dismissalText: st.dismissalText,
+    }));
+
+    const bowling: ScorecardBowlerRow[] = Array.from(bowlerMap.entries()).map(([name, bw]) => ({
+      name,
+      overs: formatOvers(bw.legalBalls),
+      runsConceded: bw.runsConceded,
+      wickets: bw.wickets,
+      economy: bw.legalBalls > 0 ? Number(((bw.runsConceded / bw.legalBalls) * 6).toFixed(2)) : 0,
+    }));
+
+    const overSummaries = Array.from(overMap.values()).sort((a, b) => b.overNo - a.overNo);
+
+    return {
+      inningsNo: inn.inningsNo,
+      status: inn.status,
+      battingTeam: inn.battingTeam,
+      bowlingTeam: inn.bowlingTeam,
+      score: buildScoreProjection(inn.runs, inn.wickets, inn.legalBalls, inn.targetRuns),
+      extrasBreakdown: {
+        total: wides + noballs + byes + legByes + penalties,
+        wides,
+        noballs,
+        byes,
+        legByes,
+        penalties,
+      },
+      batting,
+      bowling,
+      fallOfWickets,
+      overSummaries,
+    };
+  });
+
+  return {
+    cycle: match.currentCycleNo,
+    innings: inningsCards,
+  };
+}
