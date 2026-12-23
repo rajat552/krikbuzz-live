@@ -384,6 +384,13 @@ export default function LeaderboardPage() {
         <div className="overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs">
           {predictionRows.length === 0 ? (
             <div className="p-8 text-center">
+              <img
+                src="/krikbuzz-mascot.svg"
+                alt=""
+                width={64}
+                height={64}
+                className="mx-auto mb-3 h-16 w-16"
+              />
               <p className="text-sm text-[var(--color-text-secondary)]">
                 {scope === 'cycle'
                   ? `No settled predictions yet in Cycle ${cycleNo ?? 'current'}.`
