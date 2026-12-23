@@ -1054,7 +1054,7 @@ export default function MatchCentrePage() {
         <section
           id="feed"
           aria-label="Ball-by-ball feed, scorecard, overs, and analytics"
-          className={`lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' || activeTab === 'overs' || activeTab === 'analytics' ? 'block' : 'hidden lg:block'}`}
+          className={`min-w-0 lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' || activeTab === 'overs' || activeTab === 'analytics' ? 'block' : 'hidden lg:block'}`}
         >
           <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
@@ -1280,6 +1280,59 @@ export default function MatchCentrePage() {
                         </div>
                       )}
 
+                      {/* Partnerships */}
+                      {activeInn.partnerships && activeInn.partnerships.length > 0 && (
+                        <div>
+                          <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                            Partnerships
+                          </h3>
+                          <div className="space-y-2">
+                            {activeInn.partnerships.map((p) => {
+                              const totalContrib = p.batter1Runs + p.batter2Runs;
+                              const b1Pct =
+                                totalContrib === 0
+                                  ? 50
+                                  : Math.round((p.batter1Runs / totalContrib) * 100);
+                              return (
+                                <div
+                                  key={p.wicketNo}
+                                  className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-semibold text-[var(--color-text-primary)]">
+                                      {p.batter1Name}{' '}
+                                      <span className="tabular-nums text-[var(--color-text-secondary)]">
+                                        {p.batter1Runs} ({p.batter1Balls})
+                                      </span>
+                                    </span>
+                                    <span className="rounded bg-white px-2 py-0.5 font-extrabold tabular-nums text-[var(--color-primary)] border border-[var(--color-border)]">
+                                      {p.runs} ({p.balls})
+                                      {p.isUnbroken ? '*' : ''}
+                                    </span>
+                                    <span className="font-semibold text-[var(--color-text-primary)] text-right">
+                                      {p.batter2Name}{' '}
+                                      <span className="tabular-nums text-[var(--color-text-secondary)]">
+                                        {p.batter2Runs} ({p.batter2Balls})
+                                      </span>
+                                    </span>
+                                  </div>
+                                  <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                                    <div
+                                      className="bg-[var(--color-primary)]"
+                                      style={{ width: `${b1Pct}%` }}
+                                    />
+                                    <div
+                                      className="bg-[var(--color-secondary)]"
+                                      style={{ width: `${100 - b1Pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
                       {/* Bowling Table */}
                       <div>
                         <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-secondary)]">
@@ -1449,7 +1502,7 @@ export default function MatchCentrePage() {
         </section>
 
         {/* Right Column: Predictions, Leaderboard, Chat, Ask */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="min-w-0 lg:col-span-5 space-y-4">
           {/* Predictions & Leaderboard */}
           <section
             id="predict"
