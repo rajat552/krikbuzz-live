@@ -41,7 +41,8 @@ import {
 import { useAuth } from '@/lib/auth-context';
 
 type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'stale';
-type MobileTab = 'feed' | 'predict' | 'chat' | 'ask';
+type MobileTab = 'feed' | 'scorecard' | 'predict' | 'chat' | 'ask';
+type FeedView = 'balls' | 'scorecard';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -72,6 +73,7 @@ export default function MatchCentrePage() {
   const [liveCycle, setLiveCycle] = useState<number | null>(null);
   const [liveInnings, setLiveInnings] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<MobileTab>('feed');
+  const [feedView, setFeedView] = useState<FeedView>('balls');
   const [wicketToast, setWicketToast] = useState<string | null>(null);
   const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(false);
   const [cachedOfflineScore, setCachedOfflineScore] = useState<{
@@ -148,6 +150,12 @@ export default function MatchCentrePage() {
   const summaryQuery = useQuery({
     queryKey: ['summary', matchId],
     queryFn: () => apiClient.getInningsSummary(matchId),
+  });
+
+  const playerStatsQuery = useQuery({
+    queryKey: ['player-stats', matchId],
+    queryFn: () => apiClient.getPlayerStats(matchId),
+    refetchInterval: 5000,
   });
 
   // Hydrate initial REST data
@@ -272,28 +280,29 @@ export default function MatchCentrePage() {
     [matchId, applyOrderedBalls]
   );
 
-  // Hydrate initial balls before opening WS
-  useEffect(() => {
-    let cancelled = false;
-    apiClient
-      .getBalls(matchId, 0)
-      .then((res) => {
-        if (!cancelled) {
-          applyOrderedBalls(res.balls, false);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [matchId, applyOrderedBalls]);
+  const initialMatchLastSeq = matchQuery.data?.match?.lastSeq;
 
-  // Native Raw WebSocket with exponential backoff + jitter & ordered replay
+  // Hydrate latest balls & open Raw WebSocket after match snapshot resolves (prevents seq=1 flash & StrictMode WS warning)
   useEffect(() => {
+    if (initialMatchLastSeq === undefined) return;
+
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
     let disposed = false;
+
+    if (lastSeqRef.current === 0 && initialMatchLastSeq > 0) {
+      lastSeqRef.current = Math.max(0, initialMatchLastSeq - 120);
+    }
+
+    apiClient
+      .getBalls(matchId, lastSeqRef.current)
+      .then((res) => {
+        if (!disposed) {
+          applyOrderedBalls(res.balls, false);
+        }
+      })
+      .catch(() => {});
 
     const connect = () => {
       if (disposed) return;
@@ -303,6 +312,10 @@ export default function MatchCentrePage() {
       ws = new WebSocket(wsUrl);
 
       ws.onopen = () => {
+        if (disposed) {
+          ws?.close();
+          return;
+        }
         attempt = 0;
         setConnStatus('live');
       };
@@ -360,6 +373,7 @@ export default function MatchCentrePage() {
             setLiveScore(frame.score);
             void predQuery.refetch();
             void leaderboardQuery.refetch();
+            void playerStatsQuery.refetch();
           } else if (frame.type === 'prediction_locked') {
             void predQuery.refetch();
           }
@@ -378,7 +392,9 @@ export default function MatchCentrePage() {
       };
 
       ws.onerror = () => {
-        ws?.close();
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
       };
     };
 
@@ -387,9 +403,15 @@ export default function MatchCentrePage() {
     return () => {
       disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      ws?.close();
+      if (ws) {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        } else if (ws.readyState === WebSocket.CONNECTING) {
+          ws.onopen = () => ws?.close();
+        }
+      }
     };
-  }, [matchId, applyOrderedBalls, fillGapFromRest]);
+  }, [matchId, initialMatchLastSeq !== undefined, applyOrderedBalls, fillGapFromRest]);
 
   const handleToggleWicketAlerts = async () => {
     if (wicketAlertsEnabled) {
@@ -762,19 +784,50 @@ export default function MatchCentrePage() {
                 ({score.overs} ov)
               </span>
             </div>
-            {latestBall && (
-              <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--color-text-secondary)]">
-                <span>
-                  Striker: <strong className="text-[var(--color-text-primary)]">{latestBall.batter}*</strong>
-                </span>
-                <span>
-                  Non-striker: <strong className="text-[var(--color-text-primary)]">{latestBall.nonStriker}</strong>
-                </span>
-                <span>
-                  Bowler: <strong className="text-[var(--color-text-primary)]">{latestBall.bowler}</strong>
-                </span>
-              </div>
-            )}
+            {latestBall && (() => {
+              const batList = playerStatsQuery.data?.currentCycle.batting ?? [];
+              const bowlList = playerStatsQuery.data?.currentCycle.bowling ?? [];
+              const strikerStat = batList.find((p) => p.name === latestBall.batter);
+              const nonStrikerStat = batList.find((p) => p.name === latestBall.nonStriker);
+              const bowlerStat = bowlList.find((p) => p.name === latestBall.bowler);
+              return (
+                <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--color-text-secondary)]">
+                  <span>
+                    Striker:{' '}
+                    <strong className="text-[var(--color-text-primary)]">
+                      {latestBall.batter}*
+                    </strong>
+                    {strikerStat && (
+                      <span className="ml-1 tabular-nums text-[var(--color-text-muted)]">
+                        {strikerStat.runs} ({strikerStat.balls})
+                      </span>
+                    )}
+                  </span>
+                  <span>
+                    Non-striker:{' '}
+                    <strong className="text-[var(--color-text-primary)]">
+                      {latestBall.nonStriker}
+                    </strong>
+                    {nonStrikerStat && (
+                      <span className="ml-1 tabular-nums text-[var(--color-text-muted)]">
+                        {nonStrikerStat.runs} ({nonStrikerStat.balls})
+                      </span>
+                    )}
+                  </span>
+                  <span>
+                    Bowler:{' '}
+                    <strong className="text-[var(--color-text-primary)]">
+                      {latestBall.bowler}
+                    </strong>
+                    {bowlerStat && (
+                      <span className="ml-1 tabular-nums text-[var(--color-text-muted)]">
+                        {bowlerStat.wickets}/{bowlerStat.runsConceded} ({bowlerStat.overs})
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="flex flex-col items-start sm:items-end gap-2">
@@ -821,6 +874,60 @@ export default function MatchCentrePage() {
             </div>
           </div>
         </div>
+
+        {/* Deterministic Match Pulse & Chase Equation Strip */}
+        {(() => {
+          const inningsBalls = balls.filter(
+            (b) => b.cycle === cycle && b.innings === innings
+          );
+          const recentSixLegal: typeof inningsBalls = [];
+          for (const b of inningsBalls) {
+            if (b.isLegal) recentSixLegal.push(b);
+            if (recentSixLegal.length >= 6) break;
+          }
+          const last6Runs = recentSixLegal.reduce((sum, b) => sum + b.totalRuns, 0);
+          const last6Wickets = recentSixLegal.filter((b) => b.isWicket).length;
+          const foursCount = inningsBalls.filter((b) => b.batterRuns === 4).length;
+          const sixesCount = inningsBalls.filter((b) => b.batterRuns === 6).length;
+          const totalBallsInFormat = (match.formatOvers || 20) * 6;
+          const ballsRem = Math.max(0, totalBallsInFormat - score.legalBalls);
+          const runsNeeded =
+            innings === 2 && score.targetRuns
+              ? Math.max(0, score.targetRuns - score.runs)
+              : null;
+          const rrr =
+            runsNeeded !== null && ballsRem > 0
+              ? ((runsNeeded / ballsRem) * 6).toFixed(2)
+              : null;
+
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-2 text-xs text-[var(--color-text-secondary)]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="font-bold uppercase tracking-wider text-[10px] text-[var(--color-primary)]">
+                  Match Pulse
+                </span>
+                <span className="tabular-nums">
+                  Last 6 legal balls:{' '}
+                  <strong className="text-[var(--color-text-primary)]">
+                    {recentSixLegal.length > 0 ? `${last6Runs} runs, ${last6Wickets} wkt` : 'Not enough data'}
+                  </strong>
+                </span>
+                <span className="tabular-nums">
+                  Boundaries:{' '}
+                  <strong className="text-[var(--color-text-primary)]">
+                    {foursCount}×4, {sixesCount}×6
+                  </strong>
+                </span>
+              </div>
+              {runsNeeded !== null && (
+                <div className="font-semibold tabular-nums text-[var(--color-secondary)]">
+                  Need <strong>{runsNeeded}</strong> off <strong>{ballsRem}</strong> balls
+                  {rrr ? ` · RRR ${rrr}` : ''}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </section>
 
       {/* G2: 3-Highlight Innings Summary */}
@@ -854,6 +961,7 @@ export default function MatchCentrePage() {
         {(
           [
             { id: 'feed', label: 'Ball Feed', icon: Activity },
+            { id: 'scorecard', label: 'Scorecard', icon: Trophy },
             { id: 'predict', label: 'Predict', icon: Trophy },
             { id: 'chat', label: 'Chat', icon: MessageSquare },
             { id: 'ask', label: 'Ask AI', icon: Sparkles },
@@ -865,8 +973,12 @@ export default function MatchCentrePage() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded px-3 py-2 text-xs font-bold transition ${
+              onClick={() => {
+                setActiveTab(tab.id);
+                if (tab.id === 'scorecard') setFeedView('scorecard');
+                if (tab.id === 'feed') setFeedView('balls');
+              }}
+              className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded px-2.5 py-2 text-xs font-bold transition ${
                 active
                   ? 'bg-[var(--color-primary)] text-white'
                   : 'text-[var(--color-text-secondary)] hover:bg-gray-100'
@@ -881,23 +993,161 @@ export default function MatchCentrePage() {
 
       {/* Main Content Grid */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left: Ball-by-ball Feed & Commentary */}
+        {/* Left: Ball-by-ball Feed & Live Scorecard */}
         <section
           id="feed"
-          aria-label="Ball-by-ball feed"
-          className={`lg:col-span-7 space-y-4 ${activeTab === 'feed' ? 'block' : 'hidden lg:block'}`}
+          aria-label="Ball-by-ball feed and scorecard"
+          className={`lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' ? 'block' : 'hidden lg:block'}`}
         >
           <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
-                Ball-by-Ball &amp; Commentary
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFeedView('balls')}
+                  className={`rounded px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider transition ${
+                    feedView === 'balls'
+                      ? 'bg-[var(--color-primary)] text-white'
+                      : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-elevated)]'
+                  }`}
+                >
+                  Ball-by-Ball
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFeedView('scorecard')}
+                  className={`rounded px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider transition ${
+                    feedView === 'scorecard'
+                      ? 'bg-[var(--color-primary)] text-white'
+                      : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-elevated)]'
+                  }`}
+                >
+                  Live Scorecard
+                </button>
+              </div>
               <span className="text-xs tabular-nums text-[var(--color-text-muted)]">
-                {balls.length} deliveries loaded
+                {feedView === 'balls'
+                  ? `${balls.length} deliveries loaded`
+                  : `Cycle ${cycle} · Grounded DB stats`}
               </span>
             </div>
 
-            {balls.length === 0 ? (
+            {feedView === 'scorecard' ? (
+              <div className="mt-4 space-y-5">
+                <div>
+                  <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                    Batting (Cycle {cycle})
+                  </h3>
+                  <div className="overflow-x-auto rounded border border-[var(--color-border)]">
+                    <table className="w-full min-w-[440px] text-left text-xs">
+                      <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] font-bold uppercase text-[var(--color-text-secondary)]">
+                        <tr>
+                          <th className="px-3 py-2">Batter</th>
+                          <th className="px-3 py-2 text-right">R</th>
+                          <th className="px-3 py-2 text-right">B</th>
+                          <th className="px-3 py-2 text-right">4s</th>
+                          <th className="px-3 py-2 text-right">6s</th>
+                          <th className="px-3 py-2 text-right">SR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--color-border)]">
+                        {(playerStatsQuery.data?.currentCycle.batting ?? []).length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-3 py-6 text-center text-[var(--color-text-muted)]">
+                              No batting deliveries in Cycle {cycle} yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          (playerStatsQuery.data?.currentCycle.batting ?? []).map((b) => (
+                            <tr key={b.name} className="hover:bg-[var(--color-surface-elevated)]">
+                              <td className="px-3 py-2 font-semibold text-[var(--color-text-primary)]">
+                                {b.name}
+                                {latestBall?.batter === b.name && (
+                                  <span className="ml-1 text-[var(--color-primary)]">*</span>
+                                )}
+                                {b.teamShortName && (
+                                  <span className="ml-1.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                                    {b.teamShortName}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
+                                {b.runs}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                {b.balls}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                {b.fours}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                {b.sixes}
+                              </td>
+                              <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
+                                {b.strikeRate.toFixed(1)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-secondary)]">
+                    Bowling (Cycle {cycle})
+                  </h3>
+                  <div className="overflow-x-auto rounded border border-[var(--color-border)]">
+                    <table className="w-full min-w-[440px] text-left text-xs">
+                      <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] font-bold uppercase text-[var(--color-text-secondary)]">
+                        <tr>
+                          <th className="px-3 py-2">Bowler</th>
+                          <th className="px-3 py-2 text-right">O</th>
+                          <th className="px-3 py-2 text-right">R</th>
+                          <th className="px-3 py-2 text-right">W</th>
+                          <th className="px-3 py-2 text-right">Econ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--color-border)]">
+                        {(playerStatsQuery.data?.currentCycle.bowling ?? []).length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="px-3 py-6 text-center text-[var(--color-text-muted)]">
+                              No bowling spells in Cycle {cycle} yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          (playerStatsQuery.data?.currentCycle.bowling ?? []).map((bw) => (
+                            <tr key={bw.name} className="hover:bg-[var(--color-surface-elevated)]">
+                              <td className="px-3 py-2 font-semibold text-[var(--color-text-primary)]">
+                                {bw.name}
+                                {bw.teamShortName && (
+                                  <span className="ml-1.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                                    {bw.teamShortName}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                {bw.overs}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                {bw.runsConceded}
+                              </td>
+                              <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-secondary)]">
+                                {bw.wickets}
+                              </td>
+                              <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
+                                {bw.economy.toFixed(2)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            ) : balls.length === 0 ? (
               <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
                 Waiting for the next delivery from the live simulator...
               </div>
@@ -1205,15 +1455,40 @@ export default function MatchCentrePage() {
           >
             <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
               <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
-                <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  <span>Ask the Match</span>
-                </h2>
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/krikbuzz-mascot.svg"
+                    alt=""
+                    width={28}
+                    height={28}
+                    className="h-7 w-7 shrink-0"
+                  />
+                  <h2 className="flex items-center gap-1.5 text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    <span>Ask the Match</span>
+                  </h2>
+                </div>
                 <span className="text-[11px] text-[var(--color-text-muted)]">Grounded DB Q&amp;A · Voice</span>
               </div>
 
               {user ? (
                 <form onSubmit={handleAsk} className="mt-3 space-y-3">
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Suggested match questions">
+                    {[
+                      'Who is the top scorer?',
+                      'What is the current score?',
+                      'How many wickets have fallen?',
+                    ].map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        onClick={() => setAskInput(prompt)}
+                        className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-text-secondary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
                   <div className="flex gap-2">
                     <label htmlFor="ask-input" className="sr-only">
                       Ask a question about the match
