@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" role="img" aria-hidden="true">
+  <!-- Soft Warm Ivory / Crimson Halo -->
+  <circle cx="60" cy="62" r="50" fill="#FBF2F2" stroke="#E8C6C8" stroke-width="2" />
+  <!-- Ground Shadow -->
+  <ellipse cx="60" cy="104" rx="28" ry="5" fill="#E8DFD3" />
+  <!-- Cricket Ball Body (Pavilion Crimson) -->
+  <circle cx="60" cy="60" r="34" fill="#8B1E24" stroke="#1F1B1A" stroke-width="2.5" />
+  <!-- Subtle Highlight -->
+  <path d="M38 42C44 33 55 30 64 31" stroke="#B93840" stroke-width="4" stroke-linecap="round" />
+  <!-- Pavilion Gold Cricket Seam (Curved) -->
+  <path d="M40 33C49 48 49 72 40 87" stroke="#C47F17" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4" />
+  <path d="M80 33C71 48 71 72 80 87" stroke="#C47F17" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4" />
+  <!-- Expressive Eyes -->
+  <circle cx="50" cy="57" r="4.5" fill="#FFFFFF" />
+  <circle cx="70" cy="57" r="4.5" fill="#FFFFFF" />
+  <circle cx="51" cy="57" r="2.2" fill="#1F1B1A" />
+  <circle cx="71" cy="57" r="2.2" fill="#1F1B1A" />
+  <!-- Cheerful Smile -->
+  <path d="M52 69C56 74 64 74 68 69" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" />
+  <!-- Commentator Headset Band & Mic -->
+  <path d="M25 58C25 36 40 22 60 22C80 22 95 36 95 58" stroke="#1F1B1A" stroke-width="3.5" stroke-linecap="round" />
+  <rect x="20" y="50" width="9" height="18" rx="4.5" fill="#C47F17" stroke="#1F1B1A" stroke-width="2" />
+  <rect x="91" y="50" width="9" height="18" rx="4.5" fill="#C47F17" stroke="#1F1B1A" stroke-width="2" />
+  <path d="M25 66C26 77 35 81 45 81" stroke="#1F1B1A" stroke-width="2.5" stroke-linecap="round" />
+  <circle cx="46" cy="81" r="3" fill="#0F5E6E" stroke="#1F1B1A" stroke-width="1.5" />
+</svg>
