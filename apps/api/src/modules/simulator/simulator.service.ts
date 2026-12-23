@@ -535,7 +535,7 @@ class MatchSimulator {
           settledLeaderboard,
           nextStateEvent,
         };
-      });
+      }, { timeout: 15000, maxWait: 10000 });
 
       if (!result) {
         return false;
