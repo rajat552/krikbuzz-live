@@ -25,7 +25,7 @@
 ![Playwright](https://img.shields.io/badge/E2E-Playwright_Pass-15693F?style=flat-square)
 ![WS Benchmark](https://img.shields.io/badge/50--Client_WS-Max_182ms-8B1E24?style=flat-square)
 
-[🚀 Live Demo (Vercel)](#-live-demo) · [📸 Screenshots](#-screenshots) · [✨ Features](#-features) · [🏗️ Architecture](./ARCHITECTURE.md) · [⚡ Quick Start](#-getting-started-local-setup) · [📡 API & WS](#-api-documentation) · [🧪 Testing](#-testing)
+[🚀 Live Demo (Vercel)](https://krikbuzz-live-beta.vercel.app) · [🏗️ Architecture](./ARCHITECTURE.md)
 
 </div>
 
