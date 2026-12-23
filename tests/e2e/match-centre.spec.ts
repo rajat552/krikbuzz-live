@@ -28,14 +28,18 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
 
     await expect(page).toHaveURL(/\/match\/demo/, { timeout: 10_000 });
 
-    // 3. Live WebSocket badge, scoreboard, Live Scorecard & Overs tabs
+    // 3. Live WebSocket badge, scoreboard, Live Scorecard, Overs, & Analytics tabs
     await expect(page.getByText('LIVE', { exact: true }).nth(1)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('region', { name: 'Live Scoreboard' })).toBeVisible();
     await page.getByRole('button', { name: 'Live Scorecard' }).click();
     await expect(page.getByRole('heading', { name: /Batting ·/i })).toBeVisible();
     await page.getByRole('button', { name: 'Overs', exact: true }).click();
     await expect(page.getByText(/Over \d+ ·/i).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Analytics', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Phase Breakdown/i })).toBeVisible();
     await page.getByRole('button', { name: 'Ball-by-Ball' }).click();
+    await page.getByRole('button', { name: '4s & 6s' }).click();
+    await page.getByRole('button', { name: 'All', exact: true }).click();
 
     // 4. Prediction submission
     const predBtn = page.getByRole('button', { name: '6-10 runs' });
