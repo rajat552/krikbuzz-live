@@ -431,6 +431,15 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(Array.isArray(inn.bowling)).toBe(true);
     expect(typeof inn.extrasBreakdown.total).toBe('number');
     expect(Array.isArray(inn.fallOfWickets)).toBe(true);
+    expect(Array.isArray(inn.partnerships)).toBe(true);
+    if (inn.partnerships.length > 0) {
+      const p0 = inn.partnerships[0];
+      expect(typeof p0.wicketNo).toBe('number');
+      expect(typeof p0.runs).toBe('number');
+      expect(typeof p0.balls).toBe('number');
+      expect(typeof p0.batter1Name).toBe('string');
+      expect(typeof p0.batter2Name).toBe('string');
+    }
     expect(Array.isArray(inn.overSummaries)).toBe(true);
   });
 });
