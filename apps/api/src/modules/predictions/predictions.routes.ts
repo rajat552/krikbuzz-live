@@ -6,6 +6,7 @@ import { validateBody } from '../../middleware/validate-request.js';
 import {
   getLeaderboard,
   getMatchPredictionState,
+  getOverallLeaderboard,
   submitPrediction,
 } from './predictions.service.js';
 
@@ -31,6 +32,16 @@ predictionsRouter.get('/matches/:id/leaderboard', async (req, res, next) => {
   try {
     const matchId = String(req.params.id);
     const data = await getLeaderboard(matchId);
+    res.status(200).json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+predictionsRouter.get('/matches/:id/leaderboard/overall', async (req, res, next) => {
+  try {
+    const matchId = String(req.params.id);
+    const data = await getOverallLeaderboard(matchId);
     res.status(200).json(data);
   } catch (err) {
     next(err);
