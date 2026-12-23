@@ -41,8 +41,8 @@ import {
 import { useAuth } from '@/lib/auth-context';
 
 type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'stale';
-type MobileTab = 'feed' | 'scorecard' | 'predict' | 'chat' | 'ask';
-type FeedView = 'balls' | 'scorecard';
+type MobileTab = 'feed' | 'scorecard' | 'overs' | 'predict' | 'chat' | 'ask';
+type FeedView = 'balls' | 'scorecard' | 'overs';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -74,6 +74,7 @@ export default function MatchCentrePage() {
   const [liveInnings, setLiveInnings] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<MobileTab>('feed');
   const [feedView, setFeedView] = useState<FeedView>('balls');
+  const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
   const [wicketToast, setWicketToast] = useState<string | null>(null);
   const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(false);
   const [cachedOfflineScore, setCachedOfflineScore] = useState<{
@@ -155,6 +156,12 @@ export default function MatchCentrePage() {
   const playerStatsQuery = useQuery({
     queryKey: ['player-stats', matchId],
     queryFn: () => apiClient.getPlayerStats(matchId),
+    refetchInterval: 5000,
+  });
+
+  const scorecardQuery = useQuery({
+    queryKey: ['scorecard', matchId],
+    queryFn: () => apiClient.getMatchScorecard(matchId),
     refetchInterval: 5000,
   });
 
@@ -374,6 +381,7 @@ export default function MatchCentrePage() {
             void predQuery.refetch();
             void leaderboardQuery.refetch();
             void playerStatsQuery.refetch();
+            void scorecardQuery.refetch();
           } else if (frame.type === 'prediction_locked') {
             void predQuery.refetch();
           }
@@ -627,6 +635,48 @@ export default function MatchCentrePage() {
   }
 
   if (matchQuery.isError || !matchQuery.data?.match) {
+    const isNotFound =
+      matchQuery.error instanceof ApiError && matchQuery.error.status === 404;
+
+    if (isNotFound) {
+      return (
+        <div className="mx-auto max-w-lg py-10">
+          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-7 text-center shadow-xs">
+            <img
+              src="/krikbuzz-mascot.svg"
+              alt=""
+              width={72}
+              height={72}
+              className="mx-auto mb-3 h-18 w-18"
+            />
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+              404 · Match Not Found
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold text-[var(--color-text-primary)]">
+              No match with ID &ldquo;{matchId}&rdquo;
+            </h1>
+            <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
+              This match does not exist or is no longer available. Open the live demo match or return home.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/match/demo"
+                className="rounded-md bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)]"
+              >
+                Open Demo Match
+              </Link>
+              <Link
+                href="/"
+                className="rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface-elevated)] px-4 py-2 text-xs font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)]"
+              >
+                Back to Home
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="space-y-4">
         {cachedOfflineScore && (
@@ -962,6 +1012,7 @@ export default function MatchCentrePage() {
           [
             { id: 'feed', label: 'Ball Feed', icon: Activity },
             { id: 'scorecard', label: 'Scorecard', icon: Trophy },
+            { id: 'overs', label: 'Overs', icon: Wifi },
             { id: 'predict', label: 'Predict', icon: Trophy },
             { id: 'chat', label: 'Chat', icon: MessageSquare },
             { id: 'ask', label: 'Ask AI', icon: Sparkles },
@@ -976,6 +1027,7 @@ export default function MatchCentrePage() {
               onClick={() => {
                 setActiveTab(tab.id);
                 if (tab.id === 'scorecard') setFeedView('scorecard');
+                if (tab.id === 'overs') setFeedView('overs');
                 if (tab.id === 'feed') setFeedView('balls');
               }}
               className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded px-2.5 py-2 text-xs font-bold transition ${
@@ -993,15 +1045,15 @@ export default function MatchCentrePage() {
 
       {/* Main Content Grid */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left: Ball-by-ball Feed & Live Scorecard */}
+        {/* Left: Ball-by-ball Feed, Live Scorecard & Overs */}
         <section
           id="feed"
-          aria-label="Ball-by-ball feed and scorecard"
-          className={`lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' ? 'block' : 'hidden lg:block'}`}
+          aria-label="Ball-by-ball feed, scorecard, and overs"
+          className={`lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' || activeTab === 'overs' ? 'block' : 'hidden lg:block'}`}
         >
           <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setFeedView('balls')}
@@ -1024,6 +1076,17 @@ export default function MatchCentrePage() {
                 >
                   Live Scorecard
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setFeedView('overs')}
+                  className={`rounded px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider transition ${
+                    feedView === 'overs'
+                      ? 'bg-[var(--color-primary)] text-white'
+                      : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-elevated)]'
+                  }`}
+                >
+                  Overs
+                </button>
               </div>
               <span className="text-xs tabular-nums text-[var(--color-text-muted)]">
                 {feedView === 'balls'
@@ -1032,122 +1095,226 @@ export default function MatchCentrePage() {
               </span>
             </div>
 
-            {feedView === 'scorecard' ? (
-              <div className="mt-4 space-y-5">
-                <div>
-                  <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
-                    Batting (Cycle {cycle})
-                  </h3>
-                  <div className="overflow-x-auto rounded border border-[var(--color-border)]">
-                    <table className="w-full min-w-[440px] text-left text-xs">
-                      <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] font-bold uppercase text-[var(--color-text-secondary)]">
-                        <tr>
-                          <th className="px-3 py-2">Batter</th>
-                          <th className="px-3 py-2 text-right">R</th>
-                          <th className="px-3 py-2 text-right">B</th>
-                          <th className="px-3 py-2 text-right">4s</th>
-                          <th className="px-3 py-2 text-right">6s</th>
-                          <th className="px-3 py-2 text-right">SR</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--color-border)]">
-                        {(playerStatsQuery.data?.currentCycle.batting ?? []).length === 0 ? (
-                          <tr>
-                            <td colSpan={6} className="px-3 py-6 text-center text-[var(--color-text-muted)]">
-                              No batting deliveries in Cycle {cycle} yet.
-                            </td>
-                          </tr>
-                        ) : (
-                          (playerStatsQuery.data?.currentCycle.batting ?? []).map((b) => (
-                            <tr key={b.name} className="hover:bg-[var(--color-surface-elevated)]">
-                              <td className="px-3 py-2 font-semibold text-[var(--color-text-primary)]">
-                                {b.name}
-                                {latestBall?.batter === b.name && (
-                                  <span className="ml-1 text-[var(--color-primary)]">*</span>
-                                )}
-                                {b.teamShortName && (
-                                  <span className="ml-1.5 text-[10px] font-bold text-[var(--color-text-muted)]">
-                                    {b.teamShortName}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
-                                {b.runs}
-                              </td>
-                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
-                                {b.balls}
-                              </td>
-                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
-                                {b.fours}
-                              </td>
-                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
-                                {b.sixes}
-                              </td>
-                              <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
-                                {b.strikeRate.toFixed(1)}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+            {feedView === 'scorecard' || feedView === 'overs' ? (() => {
+              const inningsList = scorecardQuery.data?.innings ?? [];
+              const targetInningsNo = selectedInnings ?? innings;
+              const activeInn =
+                inningsList.find((i) => i.inningsNo === targetInningsNo) ?? inningsList[0];
 
-                <div>
-                  <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-secondary)]">
-                    Bowling (Cycle {cycle})
-                  </h3>
-                  <div className="overflow-x-auto rounded border border-[var(--color-border)]">
-                    <table className="w-full min-w-[440px] text-left text-xs">
-                      <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] font-bold uppercase text-[var(--color-text-secondary)]">
-                        <tr>
-                          <th className="px-3 py-2">Bowler</th>
-                          <th className="px-3 py-2 text-right">O</th>
-                          <th className="px-3 py-2 text-right">R</th>
-                          <th className="px-3 py-2 text-right">W</th>
-                          <th className="px-3 py-2 text-right">Econ</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--color-border)]">
-                        {(playerStatsQuery.data?.currentCycle.bowling ?? []).length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="px-3 py-6 text-center text-[var(--color-text-muted)]">
-                              No bowling spells in Cycle {cycle} yet.
-                            </td>
-                          </tr>
-                        ) : (
-                          (playerStatsQuery.data?.currentCycle.bowling ?? []).map((bw) => (
-                            <tr key={bw.name} className="hover:bg-[var(--color-surface-elevated)]">
-                              <td className="px-3 py-2 font-semibold text-[var(--color-text-primary)]">
-                                {bw.name}
-                                {bw.teamShortName && (
-                                  <span className="ml-1.5 text-[10px] font-bold text-[var(--color-text-muted)]">
-                                    {bw.teamShortName}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
-                                {bw.overs}
-                              </td>
-                              <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
-                                {bw.runsConceded}
-                              </td>
-                              <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-secondary)]">
-                                {bw.wickets}
-                              </td>
-                              <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
-                                {bw.economy.toFixed(2)}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
+              if (!activeInn) {
+                return (
+                  <div className="py-10 text-center text-xs text-[var(--color-text-muted)]">
+                    Loading Cycle {cycle} innings data...
                   </div>
+                );
+              }
+
+              return (
+                <div className="mt-4 space-y-5">
+                  {/* Innings Selector */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Innings selector">
+                      {inningsList.map((inn) => (
+                        <button
+                          key={inn.inningsNo}
+                          type="button"
+                          onClick={() => setSelectedInnings(inn.inningsNo)}
+                          className={`rounded border px-3 py-1 text-xs font-bold transition ${
+                            activeInn.inningsNo === inn.inningsNo
+                              ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                              : 'border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)]'
+                          }`}
+                        >
+                          {inn.battingTeam.shortName} Inn {inn.inningsNo} ({inn.score.runs}/{inn.score.wickets})
+                        </button>
+                      ))}
+                    </div>
+                    <span className="text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">
+                      {activeInn.score.overs} ov · CRR {activeInn.score.runRate.toFixed(2)}
+                    </span>
+                  </div>
+
+                  {feedView === 'overs' ? (
+                    <div className="space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
+                      {activeInn.overSummaries.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-[var(--color-text-muted)]">
+                          No overs bowled in Innings {activeInn.inningsNo} yet.
+                        </p>
+                      ) : (
+                        activeInn.overSummaries.map((ov) => (
+                          <div
+                            key={ov.overNo}
+                            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-extrabold text-[var(--color-primary)]">
+                                Over {ov.overNo} · <span className="text-[var(--color-text-primary)]">{ov.bowlerName}</span>
+                              </span>
+                              <span className="tabular-nums font-bold text-[var(--color-text-primary)]">
+                                {ov.runs} runs{ov.wickets > 0 ? ` · ${ov.wickets} wkt` : ''} · Score {ov.cumulativeScore}
+                              </span>
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {ov.balls.map((b) => (
+                                <span
+                                  key={b.seq}
+                                  className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
+                                    b.isWicket
+                                      ? 'bg-[var(--color-danger)] text-white'
+                                      : b.batterRuns === 6
+                                        ? 'bg-[var(--color-primary)] text-white'
+                                        : b.batterRuns === 4
+                                          ? 'bg-[var(--color-info)] text-white'
+                                          : !b.isLegal
+                                            ? 'border border-amber-400 bg-amber-50 text-amber-800'
+                                            : 'border border-[var(--color-border)] bg-white text-[var(--color-text-primary)]'
+                                  }`}
+                                >
+                                  {b.label}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {/* Batting Table with Dismissal Status */}
+                      <div>
+                        <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                          Batting · {activeInn.battingTeam.name} (Innings {activeInn.inningsNo})
+                        </h3>
+                        <div className="overflow-x-auto rounded border border-[var(--color-border)]">
+                          <table className="w-full min-w-[480px] text-left text-xs">
+                            <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] font-bold uppercase text-[var(--color-text-secondary)]">
+                              <tr>
+                                <th className="px-3 py-2">Batter</th>
+                                <th className="px-3 py-2 text-right">R</th>
+                                <th className="px-3 py-2 text-right">B</th>
+                                <th className="px-3 py-2 text-right">4s</th>
+                                <th className="px-3 py-2 text-right">6s</th>
+                                <th className="px-3 py-2 text-right">SR</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[var(--color-border)]">
+                              {activeInn.batting.length === 0 ? (
+                                <tr>
+                                  <td colSpan={6} className="px-3 py-6 text-center text-[var(--color-text-muted)]">
+                                    No batting deliveries in Innings {activeInn.inningsNo} yet.
+                                  </td>
+                                </tr>
+                              ) : (
+                                activeInn.batting.map((b) => (
+                                  <tr key={b.name} className="hover:bg-[var(--color-surface-elevated)]">
+                                    <td className="px-3 py-2">
+                                      <div className="font-semibold text-[var(--color-text-primary)]">
+                                        {b.name}
+                                        {activeInn.inningsNo === innings && latestBall?.batter === b.name && (
+                                          <span className="ml-1 text-[var(--color-primary)]">*</span>
+                                        )}
+                                      </div>
+                                      <div className="text-[11px] text-[var(--color-text-muted)]">
+                                        {b.dismissalText}
+                                      </div>
+                                    </td>
+                                    <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
+                                      {b.runs}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                      {b.balls}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                      {b.fours}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                      {b.sixes}
+                                    </td>
+                                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
+                                      {b.strikeRate.toFixed(1)}
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded bg-[var(--color-surface-elevated)] px-3 py-2 text-xs text-[var(--color-text-secondary)]">
+                          <span className="font-semibold">Extras</span>
+                          <span className="tabular-nums">
+                            <strong className="text-[var(--color-text-primary)]">{activeInn.extrasBreakdown.total}</strong>{' '}
+                            (w {activeInn.extrasBreakdown.wides}, nb {activeInn.extrasBreakdown.noballs}, b {activeInn.extrasBreakdown.byes}, lb {activeInn.extrasBreakdown.legByes})
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Fall of Wickets */}
+                      {activeInn.fallOfWickets.length > 0 && (
+                        <div>
+                          <h3 className="mb-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                            Fall of Wickets
+                          </h3>
+                          <p className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs leading-relaxed text-[var(--color-text-secondary)] tabular-nums">
+                            {activeInn.fallOfWickets
+                              .map((f) => `${f.wicketNo}-${f.scoreRuns} (${f.batterName}, ${f.overs} ov)`)
+                              .join(' · ')}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Bowling Table */}
+                      <div>
+                        <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-secondary)]">
+                          Bowling · {activeInn.bowlingTeam.name}
+                        </h3>
+                        <div className="overflow-x-auto rounded border border-[var(--color-border)]">
+                          <table className="w-full min-w-[440px] text-left text-xs">
+                            <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] font-bold uppercase text-[var(--color-text-secondary)]">
+                              <tr>
+                                <th className="px-3 py-2">Bowler</th>
+                                <th className="px-3 py-2 text-right">O</th>
+                                <th className="px-3 py-2 text-right">R</th>
+                                <th className="px-3 py-2 text-right">W</th>
+                                <th className="px-3 py-2 text-right">Econ</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[var(--color-border)]">
+                              {activeInn.bowling.length === 0 ? (
+                                <tr>
+                                  <td colSpan={5} className="px-3 py-6 text-center text-[var(--color-text-muted)]">
+                                    No bowling spells in Innings {activeInn.inningsNo} yet.
+                                  </td>
+                                </tr>
+                              ) : (
+                                activeInn.bowling.map((bw) => (
+                                  <tr key={bw.name} className="hover:bg-[var(--color-surface-elevated)]">
+                                    <td className="px-3 py-2 font-semibold text-[var(--color-text-primary)]">
+                                      {bw.name}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                      {bw.overs}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                      {bw.runsConceded}
+                                    </td>
+                                    <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-secondary)]">
+                                      {bw.wickets}
+                                    </td>
+                                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
+                                      {bw.economy.toFixed(2)}
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
-              </div>
-            ) : balls.length === 0 ? (
+              );
+            })() : balls.length === 0 ? (
               <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
                 Waiting for the next delivery from the live simulator...
               </div>
