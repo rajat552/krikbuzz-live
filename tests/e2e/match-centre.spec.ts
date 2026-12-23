@@ -28,11 +28,13 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
 
     await expect(page).toHaveURL(/\/match\/demo/, { timeout: 10_000 });
 
-    // 3. Live WebSocket badge, scoreboard, & Live Scorecard tab
+    // 3. Live WebSocket badge, scoreboard, Live Scorecard & Overs tabs
     await expect(page.getByText('LIVE', { exact: true }).nth(1)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('region', { name: 'Live Scoreboard' })).toBeVisible();
     await page.getByRole('button', { name: 'Live Scorecard' }).click();
-    await expect(page.getByRole('heading', { name: /Batting \(Cycle/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Batting ·/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Overs', exact: true }).click();
+    await expect(page.getByText(/Over \d+ ·/i).first()).toBeVisible();
     await page.getByRole('button', { name: 'Ball-by-Ball' }).click();
 
     // 4. Prediction submission
@@ -58,7 +60,7 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     // 6. Ask the Match (suggested grounded prompt chip + unsupported refusal)
     await page.getByRole('button', { name: 'What is the current score?' }).click();
     await page.getByRole('button', { name: 'Ask' }).click();
-    await expect(page.getByText(/overs/i)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText(/\d+\.\d+\s+overs/i)).toBeVisible({ timeout: 5000 });
 
     const askInput = page.getByLabel('Ask a question about the match');
     await askInput.fill('What is the weather forecast at the stadium?');
