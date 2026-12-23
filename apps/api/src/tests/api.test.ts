@@ -419,4 +419,18 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(overallLb.status).toBe(200);
     expect(Array.isArray(overallLb.body.leaderboard)).toBe(true);
   });
+
+  it('SCORECARD-001: Full innings scorecard endpoint returns batting, bowling, extras, FOW, and over summaries', async () => {
+    const scRes = await request(baseUrl).get('/api/matches/demo/scorecard');
+    expect(scRes.status).toBe(200);
+    expect(typeof scRes.body.cycle).toBe('number');
+    expect(Array.isArray(scRes.body.innings)).toBe(true);
+    expect(scRes.body.innings.length).toBeGreaterThanOrEqual(1);
+    const inn = scRes.body.innings[0];
+    expect(Array.isArray(inn.batting)).toBe(true);
+    expect(Array.isArray(inn.bowling)).toBe(true);
+    expect(typeof inn.extrasBreakdown.total).toBe('number');
+    expect(Array.isArray(inn.fallOfWickets)).toBe(true);
+    expect(Array.isArray(inn.overSummaries)).toBe(true);
+  });
 });
