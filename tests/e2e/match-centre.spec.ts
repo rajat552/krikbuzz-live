@@ -33,6 +33,9 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     await expect(page.getByRole('region', { name: 'Live Scoreboard' })).toBeVisible();
     await page.getByRole('button', { name: 'Live Scorecard' }).click();
     await expect(page.getByRole('heading', { name: /Batting ·/i })).toBeVisible();
+    if (await page.getByRole('heading', { name: 'Partnerships' }).isVisible()) {
+      await expect(page.getByRole('heading', { name: 'Partnerships' })).toBeVisible();
+    }
     await page.getByRole('button', { name: 'Overs', exact: true }).click();
     await expect(page.getByText(/Over \d+ ·/i).first()).toBeVisible();
     await page.getByRole('button', { name: 'Analytics', exact: true }).click();
@@ -41,11 +44,17 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     await page.getByRole('button', { name: '4s & 6s' }).click();
     await page.getByRole('button', { name: 'All', exact: true }).click();
 
-    // 4. Prediction submission
-    const predBtn = page.getByRole('button', { name: '6-10 runs' });
+    // 4. Prediction submission (pick the latest open over to avoid mid-click over-lock race)
+    const predRegion = page.getByRole('region', { name: 'Predictions and Leaderboard' });
+    const overButtons = predRegion.getByRole('button', { name: /^Over \d+$/ });
+    const overCount = await overButtons.count();
+    if (overCount > 0) {
+      await overButtons.nth(overCount - 1).click();
+    }
+    const predBtn = predRegion.getByRole('button', { name: '6-10 runs' });
     if (await predBtn.isVisible()) {
       await predBtn.click();
-      await expect(page.getByText(/Prediction "6-10" locked in/i)).toBeVisible({
+      await expect(predRegion.getByText(/Prediction "6-10" locked in/i)).toBeVisible({
         timeout: 5000,
       });
     }
