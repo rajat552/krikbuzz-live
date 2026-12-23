@@ -1,52 +1,130 @@
 # Krikbuzz Live
 
-## Problem Statement
+A real-time cricket match centre with live scores, ball-by-ball commentary, over predictions, fan chat, and grounded AI Q&A.
 
-Live sports experiences often suffer from out-of-order updates on reconnect, race conditions during high-concurrency predictions/chat, and ungrounded AI hallucinations. **Krikbuzz Live** solves this with a PostgreSQL-authoritative, mobile-first real-time cricket match centre featuring a continuously simulated `demo` match, strictly sequenced delivery persistence, race-free raw WebSocket replay, transactional over predictions with a live leaderboard, rate-limited & AI-moderated fan chat, asynchronous ball commentary, and SQL-grounded Ask the Match Q&A.
+## Introduction
 
-## Feature Status
+When a cricket match is live, thousands of fans watch on their phones and expect the score to update right away. If their mobile network drops for a few seconds, they should catch up on every missed ball without losing order or seeing duplicate deliveries.
 
-| Feature | Status | Notes |
+I built **Krikbuzz Live** to solve this cleanly. Every delivery from the continuous `demo` match simulator is saved to PostgreSQL with a strictly increasing sequence number before it is broadcast over a raw WebSocket (`/ws`). AI commentary runs in the background so slow model responses never delay the live score, and **Ask the Match** answers questions strictly from stored match data.
+
+## Live Demo
+
+- **Frontend (Vercel):** https://krikbuzz-live-beta.vercel.app
+- **Live Match Centre:** https://krikbuzz-live-beta.vercel.app/match/demo
+- **Backend API (Render):** https://krikbuzz-live-71lt.onrender.com
+- **Health Endpoint:** https://krikbuzz-live-71lt.onrender.com/api/health (`{ "status": "ok" }`)
+- **WebSocket Endpoint:** `wss://krikbuzz-live-71lt.onrender.com/ws?matchId=demo&since=0`
+
+> Note: The backend runs on Render's free tier, which sleeps after 15 minutes of inactivity. The first request after idle takes ~30–50 seconds to wake the server and resume the `demo` simulator.
+
+## Screenshots
+
+### Home Dashboard
+![Krikbuzz Live Home Dashboard](docs/screenshots/home-dashboard.png)
+
+### Live Match Centre
+![Krikbuzz Live Match Centre](docs/screenshots/live-match-centre.png)
+
+### Gallery
+
+| Innings Scorecard & Partnerships | Match Analytics (Manhattan & Worm) |
+|---|---|
+| ![Innings Scorecard](docs/screenshots/scorecard.png) | ![Match Analytics](docs/screenshots/analytics.png) |
+
+| Stats & Prediction Leaderboard | Mobile Dashboard & Match Centre |
+|---|---|
+| ![Leaderboard](docs/screenshots/leaderboard.png) | ![Mobile Match Centre](docs/screenshots/mobile-match-centre.png) |
+
+## Features
+
+### Implemented
+- **Auth & Roles (`fan` / `admin`):** Sign up and log in with Argon2id password hashing and HS256 JWT Bearer tokens. Public signups are always `fan`; admin simulation endpoints are enforced on the server.
+- **Continuous `demo` Ball Simulator:** Generates a valid cricket delivery every 2.5 seconds (`SIMULATOR_INTERVAL_MS=2500`), handling wides, no-balls, byes, leg-byes, wickets, innings transitions, and continuous match cycles.
+- **Live Scoreboard & Match Pulse:** Displays runs, wickets, legal-ball overs (`14.2`), CRR, target/RRR when chasing, live batter/bowler figures, and a deterministic **Match Pulse** strip (last 6 legal balls and boundary counts).
+- **Raw WebSocket Fan-Out & Replay (`/ws`):** Broadcasts every committed ball in order. Reconnecting clients send `since=<lastSeq>` and receive every missed ball from PostgreSQL before live events resume.
+- **Ball-by-Ball, Scorecard, Overs & Analytics Tabs:** Filter deliveries (`All`, `4s & 6s`, `Wickets`, `Extras`), view Innings 1/2 batting/bowling tables with dismissals, Extras breakdown, Fall of Wickets, Partnerships, Over-by-Over cards, and SVG Manhattan / Worm / Phase Breakdown charts.
+- **Over Predictions & Live Leaderboard:** Fans predict `0-5`, `6-10`, or `11+` runs before an over starts. Predictions lock atomically on the first ball of the over, allow one pick per fan per over, and score `10` (exact) or `3` (adjacent) points.
+- **Moderated Fan Chat:** Per-match realtime chat limited to 5 messages per 10 seconds per user, with AI/pattern moderation blocking abuse with HTTP `422` before persistence or broadcast.
+- **AI Commentary, Ask the Match & Innings Summary:**
+  - Async outbox worker generates one commentary line per ball without blocking the live feed (clearly tagged `llm` or `fallback`).
+  - **Ask the Match** answers questions like `"Who is the top scorer?"` from SQL aggregates and refuses unsupported or prompt-injection questions. Includes browser Voice input/read-aloud toggles.
+  - **Innings Summary (G2):** Generates 3 highlights from stored innings data when an innings finishes.
+- **Offline PWA Scorecard:** Service worker (`sw.js`) caches the app shell and public match/scorecard responses while `localStorage` keeps a timestamped offline snapshot.
+
+### Planned / Not Implemented
+- **Multi-instance Redis Pub/Sub (G1):** The WebSocket hub currently runs on a single Node.js instance. Horizontal scale-out with Redis is documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
+- **Background VAPID Web Push:** Wicket alerts currently use the in-tab Browser `Notification` API opt-in rather than background VAPID push subscriptions.
+
+## Technology Stack
+
+| Layer | Technology | What it does |
 |---|---|---|
-| Auth & RBAC (`fan` / `admin`) | Implemented | Argon2id password hashing, HS256 JWT Bearer auth, server-enforced roles |
-| Live Scoreboard & Ball Feed | Implemented | Integer run/ball counters, legal vs illegal delivery rules, cycle transitions |
-| Raw WebSocket `/ws` & Replay | Implemented | Subscribe-buffer-replay algorithm, ordered delivery, exponential backoff |
-| Continuous `demo` Simulator | Implemented | Persists deliveries every 2.5s in PostgreSQL transactions, resumes on restart |
-| Over Predictions & Leaderboard | Implemented | `SELECT ... FOR UPDATE` window lock, 10/3/0 bucket scoring, cycle leaderboard |
-| Fan Chat & Moderation | Implemented | Atomic PostgreSQL advisory lock (5 msgs / 10s), AI moderation before broadcast |
-| AI Commentary & Ask the Match | Implemented | Async outbox worker with fallback; allowlisted SQL-grounded Q&A + refusal |
-| Mobile-First Next.js UI | Implemented | Responsive scoreboard, tabs, loading/empty/error/offline states, accessible labels |
+| Frontend | Next.js 15, React 19, Tailwind CSS v4 | Mobile-first UI, App Router pages, and responsive layouts |
+| Data Fetching | TanStack Query, Native WebSocket | REST hydration, caching, and live `/ws` stream with backoff |
+| Backend | Node.js 22, Express 5, `ws`, Pino | REST API, raw WebSocket hub, simulator, and outbox worker |
+| Database & ORM | PostgreSQL 18 (Supabase in prod), Prisma 6 | Stores users, balls, predictions, chat, and outbox jobs |
+| Shared Packages | Zod (`@krikbuzz/contracts`), `@krikbuzz/cricket-domain` | Shared request/frame validation and pure cricket scoring rules |
+| AI | OpenAI-compatible adapter (Gemini) + Local fallback | Ball commentary, chat moderation, and grounded Q&A intent |
+| Testing | Vitest, Supertest, Playwright | Domain unit tests, API contract tests, E2E, and 50-client load test |
 
-## Tech Stack
+## How the Application Works
 
-- **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, TanStack Query, Lucide React
-- **Backend:** Node.js, Express 5, TypeScript, `ws` (RFC 6455 raw WebSocket), Pino
-- **Database:** PostgreSQL 18, Prisma ORM
-- **Shared Packages:** `@krikbuzz/contracts` (Zod schemas & DTOs), `@krikbuzz/cricket-domain` (pure scoring/bucket rules)
+1. A fan opens Krikbuzz Live (`/` or `/match/demo`).
+2. Next.js fetches the latest match snapshot, recent balls, scorecard, chat, and leaderboard from Express (`GET /api/matches/demo`, `/balls`, `/scorecard`).
+3. The browser opens a raw WebSocket connection to `/ws?matchId=demo&since=<lastSeq>`.
+4. Every 2.5 seconds, the server simulator picks a cricket delivery outcome and runs one PostgreSQL transaction: it locks the `matches` row, allocates the next `seq`, inserts into `balls`, updates `innings`, locks/settles `prediction_windows`, and writes an `outbox_events` row.
+5. Only after the transaction commits does the WebSocket hub broadcast `{ "type": "ball", "seq": ... }` to connected clients.
+6. The commentary worker polls `outbox_events` separately, generates a line of commentary (or deterministic fallback), saves it, and broadcasts `{ "type": "commentary" }` so AI latency never delays the scoreboard.
 
-## Prerequisites
+## Project Structure
 
-- Node.js 22+ (LTS)
+```text
+krikbuzz-live/
+├── apps/
+│   ├── api/                 # Express 5 API, raw WS hub, simulator, outbox worker, Vitest tests
+│   └── web/                 # Next.js 15 App Router frontend, PWA sw.js, SVG mascot & charts
+├── packages/
+│   ├── contracts/           # Shared Zod schemas and TypeScript DTOs
+│   └── cricket-domain/      # Pure cricket scoring, overs formatting, and prediction bucket rules
+├── prisma/                  # schema.prisma and SQL migrations
+├── scripts/                 # Migration deploy retry script for pooler environments
+├── tests/
+│   ├── e2e/                 # Playwright end-to-end & mobile accessibility tests
+│   └── load/                # 50-client raw WebSocket latency benchmark
+├── docker-compose.yml       # Local PostgreSQL 18 container (port 55433)
+└── .env.example             # Safe environment variable template
+```
+
+## Getting Started (Local Setup)
+
+### Prerequisites
+- Node.js 22+
 - Docker Desktop (for local PostgreSQL 18)
 
-## Local Setup
-
-1. Copy `.env.example` to `.env` (already configured for local Docker Postgres on port `55433`):
+### Steps
+1. Clone the repository and install dependencies:
+   ```bash
+   git clone https://github.com/rajat552/krikbuzz-live.git
+   cd krikbuzz-live
+   npm install
+   ```
+2. Copy `.env.example` to `.env` (configured for local Docker PostgreSQL on port `55433`):
    ```bash
    cp .env.example .env
    ```
-2. Start PostgreSQL:
+   > Never point local development or tests at your production Supabase `DATABASE_URL`.
+3. Start local PostgreSQL:
    ```bash
    docker compose up -d
    ```
-3. Install dependencies, run migrations, and seed the `demo` match:
+4. Generate Prisma client, apply migrations, and seed the `demo` match:
    ```bash
-   npm install
    npm run db:generate
    npm run db:migrate
    npm run db:seed
    ```
-4. Build shared packages and start both API (`:4000`) and Web (`:3000`):
+5. Build the shared workspace packages and start both servers (`:4000` API and `:3000` Web):
    ```bash
    npm run build -w packages/contracts
    npm run build -w packages/cricket-domain
@@ -55,83 +133,119 @@ Live sports experiences often suffer from out-of-order updates on reconnect, rac
 
 ## Environment Variables
 
-See [.env.example](./.env.example) for safe placeholders. Key variables:
+See [`.env.example`](./.env.example) for safe placeholders. Never commit `.env` or real secrets.
 
-| Variable | Scope | Description |
-| --- | --- | --- |
-| `DATABASE_URL` | API | PostgreSQL connection string (Supabase Session Pooler in prod) |
-| `JWT_SECRET` | API | HS256 signing secret (16+ chars) |
-| `APP_ORIGIN`, `FRONTEND_ORIGIN` | API | Allowed CORS & WebSocket `Origin` URLs (comma-separated) |
-| `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_SECRET` | API | Optional controlled admin seed credentials |
-| `AI_PROVIDER` | API | `local` (deterministic) or `openai` (OpenAI-compatible endpoint) |
-| `AI_API_KEY`, `AI_BASE_URL`, `AI_*_MODEL` | API | External LLM endpoint config when `AI_PROVIDER=openai` |
-| `SIMULATOR_ENABLED`, `SIMULATOR_INTERVAL_MS`, `SIMULATOR_OVERS` | API | Continuous `demo` match simulator settings |
-| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL` | Web | Backend HTTPS & `wss://` base URLs |
+| Variable | Purpose | Required |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL connection string (local Docker or Supabase Session Pooler) | Yes |
+| `JWT_SECRET` | HS256 signing secret (16+ characters) | Yes |
+| `APP_ORIGIN`, `FRONTEND_ORIGIN` | Allowed CORS and WebSocket `Origin` URLs | Yes |
+| `AI_PROVIDER` | `local` (deterministic) or `openai` (OpenAI-compatible endpoint) | Yes |
+| `AI_API_KEY`, `AI_BASE_URL` | Provider API key and base URL when `AI_PROVIDER=openai` | Only for `openai` |
+| `AI_COMMENTARY_MODEL`, `AI_MODERATION_MODEL`, `AI_QA_MODEL` | Model names for each AI task | Only for `openai` |
+| `SIMULATOR_ENABLED`, `SIMULATOR_INTERVAL_MS`, `SIMULATOR_OVERS` | Controls the continuous `demo` simulator (`2500` ms, `20` overs) | No |
+| `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_SECRET` | Optional admin user seeded on startup | No |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL` | Backend HTTP and WebSocket URLs for the Next.js client | Yes |
 
-## API & WebSocket Endpoints
+## API Documentation
 
-- `GET /api/health` — Returns `{ "status": "ok" }`
-- `GET /api/ready` — Database and WebSocket readiness diagnostics
-- `POST /api/auth/signup` — `{ email, password, name }` -> `{ token, user }` (role forced to `fan`)
-- `POST /api/auth/login` — `{ email, password }` -> `{ token, user }`
-- `GET /api/matches` — Live match list including `demo`
-- `GET /api/matches/:id/balls?since=<seq>` — Ascending persisted ball history where `seq > since`
-- `WS /ws?matchId=<id>&since=<seq>` — Raw WebSocket stream with ordered replay before live frames
-- `POST /api/matches/:id/predictions` — `{ innings, over, bucket }` (`0-5`, `6-10`, `11+`)
-- `GET /api/matches/:id/leaderboard` — Current cycle leaderboard
-- `POST /api/matches/:id/chat` — `{ text }` (5 messages / 10s, AI moderated, 422 on abuse, 429 on rate limit)
-- `POST /api/matches/:id/ask` — `{ question }` -> `{ answer }` (SQL-grounded, refuses unsupported facts)
-- `POST /api/matches/:id/simulate` — Admin-only idempotent simulator start
+| Method | Endpoint | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/health` | Public | Returns `{ "status": "ok" }` |
+| `GET` | `/api/ready` | Public | Checks PostgreSQL connectivity and active WS room counts |
+| `POST` | `/api/auth/signup` | Public | `{ email, password, name }` → `{ token, user }` (forces `role: "fan"`) |
+| `POST` | `/api/auth/login` | Public | `{ email, password }` → `{ token, user }` |
+| `GET` | `/api/matches` | Public | Lists matches with current score projection |
+| `GET` | `/api/matches/:id/balls?since=<seq>` | Public | Returns `{ "balls": [...] }` for `seq > since` in ascending order |
+| `GET` | `/api/matches/:id/scorecard` | Public | Per-innings batting, bowling, extras, FOW, partnerships, and overs |
+| `GET` | `/api/matches/:id/player-stats` | Public | Current-cycle and all-time batting & bowling leaderboards |
+| `POST` | `/api/matches/:id/predictions` | Bearer (`fan`/`admin`) | `{ innings, over, bucket }` where `bucket` is `0-5`, `6-10`, or `11+` |
+| `GET` | `/api/matches/:id/leaderboard` | Public | `{ cycle, leaderboard }` for current cycle (`overall` available at `/leaderboard/overall`) |
+| `POST` | `/api/matches/:id/chat` | Bearer (`fan`/`admin`) | `{ text }` (5 msgs / 10s rate limit → `429`; moderation block → `422`) |
+| `POST` | `/api/matches/:id/ask` | Bearer (`fan`/`admin`) | `{ question }` → `{ "answer": "..." }` |
+| `POST` | `/api/matches/:id/simulate` | Bearer (`admin` only) | Starts/ensures simulation for a match (`403` for fans, `401` if unauthenticated) |
 
-## Testing & Measured Results
+## WebSocket
 
-- Unit & API contract/integration tests (`npm test`):
+Connect to:
+```text
+ws://localhost:4000/ws?matchId=demo&since=0
+```
+Every ball delivery is sent as JSON with `type: "ball"` and a monotonically increasing integer `seq`:
+```json
+{
+  "type": "ball",
+  "matchId": "demo",
+  "seq": 14815,
+  "cycle": 60,
+  "innings": 1,
+  "over": 15,
+  "delivery": 2,
+  "legalBallNo": 2,
+  "batter": "I. Kishan",
+  "nonStriker": "R. Sharma",
+  "bowler": "M. Siraj",
+  "batterRuns": 4,
+  "wideRuns": 0,
+  "noballRuns": 0,
+  "byeRuns": 0,
+  "legbyeRuns": 0,
+  "totalRuns": 4,
+  "isLegal": true,
+  "isWicket": false,
+  "wicketType": null,
+  "dismissedBatter": null,
+  "score": { "runs": 165, "wickets": 0, "legalBalls": 86, "overs": "14.2", "runRate": 11.51, "targetRuns": null }
+}
+```
+On reconnect, the client passes its last processed `seq` in `since`. The server subscribes the socket and buffers live frames, replays all persisted balls with `seq > since` from PostgreSQL, discards any buffered frames already covered by the replay, flushes remaining buffered frames in order, and then streams live updates.
+
+## Database
+
+Data is stored in PostgreSQL using Prisma (`prisma/schema.prisma`). Core tables include `users`, `matches`, `match_cycles`, `teams`, `players`, `innings`, `balls` (unique on `(match_id, seq)`), `prediction_windows`, `predictions` (unique on `(user_id, match_id, cycle_no, innings_no, over_no)`), `chat_messages`, `chat_rate_events`, `commentaries`, `outbox_events`, and `admin_audit_events`. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full ER diagram.
+
+## Testing
+
+All tests were run against an isolated local PostgreSQL 18 container (`localhost:55433`) with `AI_PROVIDER=local`:
+
+- **Typecheck:** `npm run typecheck` — **PASS** across all 4 workspaces
+- **Unit & API Integration Tests:** `npm test`
   - `packages/cricket-domain`: **9/9 passed** (`src/scoring.test.ts`)
-  - `apps/api`: **10/10 passed** (`src/tests/api.test.ts` against PostgreSQL 18, `AI_PROVIDER=local`)
-- 50-client raw WebSocket fan-out load test (`npx tsx tests/load/ws-50-clients.ts` against local `:4000`):
-  - `clients`: 50, `observedBalls`: 8, `totalDeliveries`: 400
-  - `missingDeliveries`: 0, `duplicateDeliveries`: 0, `outOfOrderDeliveries`: 0
-  - `commitToClientMs`: p50 `0ms`, p95 `0ms`, p99 `0ms`, max `0ms`
-  - `fanoutSpreadMs`: p50 `1ms`, p95 `2ms`, p99 `2ms`, max `3ms`
-- Playwright E2E & Accessibility (`npx playwright test`):
-  - **1/1 passed** (`tests/e2e/match-centre.spec.ts` covering signup, live WS feed, prediction, chat moderation, Ask the Match, mobile `375x812` overflow, and keyboard skip link)
-- Full typecheck & production build (`npm run typecheck`, `npm run build`): Passed across all 4 workspaces.
+  - `apps/api`: **13/13 passed** (`src/tests/api.test.ts`)
+- **Production Build:** `npm run build` — **PASS** (`contracts`, `cricket-domain`, `api`, `web` 11/11 routes)
+- **50-Client WS Benchmark:** `npx tsx tests/load/ws-50-clients.ts` — **PASS** (`50` clients, `8` balls, `400/400` deliveries, `0` missing/duplicate/out-of-order, `commitToClientMs` `p50=2ms`, `p95=178ms`, `p99=182ms`, `max=182ms`, `fanoutSpreadMs` `max=17ms`)
+- **Playwright E2E:** `npx playwright test` — **PASS** (`1/1` passed in `tests/e2e/match-centre.spec.ts`, verifying signup, live WS, Scorecard, Partnerships, Overs, Analytics, Ball-by-Ball filters, predictions, moderated chat, Ask the Match, keyboard skip link, and `360x800` / `375x812` / `768x1024` mobile/tablet overflow)
 
-## Deployment & Live URLs
+## Security
 
-- **Live Frontend (Vercel):** https://krikbuzz-live-beta.vercel.app
-- **Live Match Centre:** https://krikbuzz-live-beta.vercel.app/match/demo
-- **Live Backend API (Render):** https://krikbuzz-live-71lt.onrender.com (health: `/api/health`)
-- **Live WebSocket:** `wss://krikbuzz-live-71lt.onrender.com/ws`
-- **Database:** Supabase PostgreSQL (Session Pooler)
+- Passwords are hashed with **Argon2id** (`argon2`) and never returned in API responses.
+- JWTs are signed with HS256 and verified for `iss`, `aud`, and `exp`.
+- Role checks (`fan` / `admin`) are enforced by server middleware on protected routes.
+- All request bodies are validated with **Zod** (`@krikbuzz/contracts`).
+- Chat messages are moderated before persistence/broadcast and rendered as escaped text in React.
+- CORS and WebSocket `Origin` headers are checked against an explicit allowlist.
 
-### Free-Tier Limitations & Demo Access
-- **Render Free Spin-Down:** The backend sleeps after 15 minutes of inactivity; the first request after idle takes ~30–50s to wake the container and resume the live simulator.
-- **Safe Demo Access:** Public users can sign up at `/signup` (always assigned `fan` role) to test live predictions, moderated chat, and Ask the Match without needing privileged admin credentials.
+## AI Usage
 
-## Documentation Index
+- **Ball Commentary:** Asynchronous outbox worker formats single-ball facts (`striker`, `bowler`, `runs`, `extras`, `wicketType`, `score`) and validates names/numbers before saving. Falls back to deterministic commentary on timeout or quota exhaustion (`HTTP 429`).
+- **Ask the Match:** Maps questions to allowlisted intents and runs parameterized SQL/Prisma aggregates against `balls` and `innings`. Unsupported or prompt-injection questions receive an explicit refusal.
+- **Chat Moderation:** Checks messages before persistence; returns `422` on abuse. When `AI_PROVIDER=openai` hits a `429` free-tier daily quota limit (e.g. `gemini-3.8-flash` 20 RPD), it falls back to the deterministic `ABUSE_PATTERNS` filter and applies a 60s cooldown; `AI_PROVIDER=disabled` or missing API keys fail closed with `503`.
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture, Mermaid diagram, core invariants, and trade-offs
-- [TESTING.md](./TESTING.md) — Complete test commands, database isolation policy, and measured results
-- [AI_USAGE.md](./AI_USAGE.md) — AI models, fallback/grounding strategy, and 20-minute walkthrough outline
+## Deployment & Known Limitations
 
-## Screenshot Checklist (Evaluation)
+- **Hosting:** Frontend on Vercel Hobby, API/WebSocket on Render Free, PostgreSQL on Supabase Free (Session Pooler).
+- **Known Limitations:**
+  - Render Free spins down after 15 minutes of inactivity, pausing the simulator until woken.
+  - Gemini Free Tier (`gemini-3.8-flash`) has a 20 requests/day quota, so live LLM commentary falls back to deterministic commentary once exhausted.
+  - Single-instance WebSocket hub (no Redis multi-instance Pub/Sub yet).
+  - Wicket alerts use in-tab browser notifications rather than background VAPID Web Push.
 
-1. Landing page (`/`) showing live `demo` match card
-2. Match centre (`/match/demo`) with `LIVE` badge & scoreboard
-3. Ball-by-ball feed with sequence numbers & commentary
-4. Over prediction submission (`0-5`, `6-10`, `11+`) & live Cycle Leaderboard
-5. Fan chat approval & moderation (`422` rejection)
-6. Ask the Match grounded answer & unsupported-question refusal
-7. Mobile responsive viewport (`375x812`) with zero horizontal overflow
+## Future Improvements
 
-## AI Usage Log
+- Add Redis Pub/Sub adapter behind `realtimeHub` for horizontal WebSocket scaling across multiple API instances (`G1`).
+- Add VAPID Web Push subscription storage and service-worker push handler for background wicket alerts.
+- Upgrade API hosting to an always-on instance so the `demo` simulator never sleeps.
 
-- **Runtime AI Provider:** Supports OpenAI-compatible endpoints (`AI_PROVIDER=openai` with `AI_BASE_URL`, `AI_API_KEY`, `AI_COMMENTARY_MODEL`, `AI_MODERATION_MODEL`, `AI_QA_MODEL`) and a deterministic rule-based local provider (`AI_PROVIDER=local`).
-- **Development Assistance:** Antigravity coding assistant was used to scaffold and verify the monorepo, Prisma schema/migrations, Express/WebSocket backend, Next.js frontend, and automated test suites; all authorization, transaction locking, replay ordering, and SQL-grounding paths were verified with automated tests.
+## Author
 
-## Security Notes
-
-- Never commit `.env` or real API keys/secrets. `.env.example` contains safe placeholders only.
-- Admin accounts are provisioned via controlled seed/bootstrap (`ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_SECRET`), never public signup.
-- Chat messages are rendered as plain text and moderated before persistence or WebSocket broadcast.
+Built and maintained by **Rajat** (`rajat552/krikbuzz-live`).
