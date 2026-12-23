@@ -246,6 +246,47 @@ export async function getLeaderboard(
   return { cycle: targetCycle, leaderboard };
 }
 
+export async function getOverallLeaderboard(
+  matchId: string
+): Promise<{ leaderboard: LeaderboardItem[] }> {
+  const match = await prisma.match.findUnique({
+    where: { id: matchId },
+    select: { id: true },
+  });
+  if (!match) {
+    throw new NotFoundError('Match not found.');
+  }
+
+  const rows = await prisma.$queryRaw<
+    Array<{
+      user_id: string;
+      name: string;
+      points: bigint;
+      exact_count: bigint;
+    }>
+  >`SELECT u.id AS user_id,
+           u.name,
+           COALESCE(SUM(p.points_awarded), 0)::bigint AS points,
+           COALESCE(SUM(CASE WHEN p.points_awarded = 10 THEN 1 ELSE 0 END), 0)::bigint AS exact_count
+    FROM predictions p
+    JOIN users u ON u.id = p.user_id
+    WHERE p.match_id = ${matchId}
+      AND p.status = 'scored'
+    GROUP BY u.id, u.name
+    ORDER BY points DESC, exact_count DESC, u.name ASC, u.id ASC
+    LIMIT 50`;
+
+  const leaderboard: LeaderboardItem[] = rows.map((row, idx) => ({
+    rank: idx + 1,
+    userId: row.user_id,
+    name: row.name,
+    points: Number(row.points),
+    exactCount: Number(row.exact_count),
+  }));
+
+  return { leaderboard };
+}
+
 export async function broadcastLeaderboard(matchId: string, cycle: number, innings: number) {
   const { leaderboard } = await getLeaderboard(matchId, cycle);
   realtimeHub.publish(matchId, {
