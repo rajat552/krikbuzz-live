@@ -214,6 +214,19 @@ export interface InningsScorecardDto {
     batterName: string;
     wicketType: string;
   }>;
+  partnerships: Array<{
+    wicketNo: number;
+    batter1Name: string;
+    batter1Runs: number;
+    batter1Balls: number;
+    batter2Name: string;
+    batter2Runs: number;
+    batter2Balls: number;
+    runs: number;
+    balls: number;
+    extras: number;
+    isUnbroken: boolean;
+  }>;
   overSummaries: Array<{
     overNo: number;
     bowlerName: string;
