@@ -28,6 +28,20 @@ export interface FallOfWicketItem {
   wicketType: string;
 }
 
+export interface PartnershipItem {
+  wicketNo: number;
+  batter1Name: string;
+  batter1Runs: number;
+  batter1Balls: number;
+  batter2Name: string;
+  batter2Runs: number;
+  batter2Balls: number;
+  runs: number;
+  balls: number;
+  extras: number;
+  isUnbroken: boolean;
+}
+
 export interface OverSummaryBall {
   seq: number;
   label: string;
@@ -65,6 +79,7 @@ export interface InningsScorecard {
   batting: ScorecardBatterRow[];
   bowling: ScorecardBowlerRow[];
   fallOfWickets: FallOfWicketItem[];
+  partnerships: PartnershipItem[];
   overSummaries: OverSummaryItem[];
 }
 
@@ -124,6 +139,8 @@ export async function getMatchScorecard(matchId: string): Promise<{
       { legalBalls: number; runsConceded: number; wickets: number }
     >();
     const fallOfWickets: FallOfWicketItem[] = [];
+    const partnerships: PartnershipItem[] = [];
+    let currentPartnership: PartnershipItem | null = null;
     const overMap = new Map<number, OverSummaryItem>();
 
     let wides = 0;
@@ -165,6 +182,32 @@ export async function getMatchScorecard(matchId: string): Promise<{
       if (b.batterRuns === 4) bat.fours += 1;
       if (b.batterRuns === 6) bat.sixes += 1;
 
+      if (!currentPartnership) {
+        currentPartnership = {
+          wicketNo: fallOfWickets.length + 1,
+          batter1Name: b.strikerName,
+          batter1Runs: 0,
+          batter1Balls: 0,
+          batter2Name: b.nonStrikerName,
+          batter2Runs: 0,
+          batter2Balls: 0,
+          runs: 0,
+          balls: 0,
+          extras: 0,
+          isUnbroken: true,
+        };
+      }
+      currentPartnership.runs += b.totalRuns;
+      if (b.isLegal) currentPartnership.balls += 1;
+      currentPartnership.extras += b.totalRuns - b.batterRuns;
+      if (b.strikerName === currentPartnership.batter1Name) {
+        currentPartnership.batter1Runs += b.batterRuns;
+        if (b.wideRuns === 0) currentPartnership.batter1Balls += 1;
+      } else if (b.strikerName === currentPartnership.batter2Name) {
+        currentPartnership.batter2Runs += b.batterRuns;
+        if (b.wideRuns === 0) currentPartnership.batter2Balls += 1;
+      }
+
       if (b.isWicket) {
         const outName = b.dismissedBatterName ?? b.strikerName;
         const outEntry = batterMap.get(outName);
@@ -178,6 +221,9 @@ export async function getMatchScorecard(matchId: string): Promise<{
           batterName: outName,
           wicketType: b.wicketType ?? 'out',
         });
+        currentPartnership.isUnbroken = false;
+        partnerships.push(currentPartnership);
+        currentPartnership = null;
       }
 
       if (!bowlerMap.has(b.bowlerName)) {
@@ -242,6 +288,11 @@ export async function getMatchScorecard(matchId: string): Promise<{
       economy: bw.legalBalls > 0 ? Number(((bw.runsConceded / bw.legalBalls) * 6).toFixed(2)) : 0,
     }));
 
+    if (currentPartnership) {
+      currentPartnership.isUnbroken = true;
+      partnerships.push(currentPartnership);
+    }
+
     const overSummaries = Array.from(overMap.values()).sort((a, b) => b.overNo - a.overNo);
 
     return {
@@ -261,6 +312,7 @@ export async function getMatchScorecard(matchId: string): Promise<{
       batting,
       bowling,
       fallOfWickets,
+      partnerships,
       overSummaries,
     };
   });
