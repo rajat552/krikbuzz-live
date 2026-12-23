@@ -139,6 +139,44 @@ export interface MatchCycleDto {
   resultSummary: string | null;
 }
 
+export interface BattingStatDto {
+  playerId: string | null;
+  name: string;
+  teamShortName: string | null;
+  teamColor: string | null;
+  roleLabel: string | null;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number;
+}
+
+export interface BowlingStatDto {
+  playerId: string | null;
+  name: string;
+  teamShortName: string | null;
+  teamColor: string | null;
+  roleLabel: string | null;
+  legalBalls: number;
+  overs: string;
+  runsConceded: number;
+  wickets: number;
+  economy: number;
+}
+
+export interface MatchPlayerStatsDto {
+  cycle: number;
+  currentCycle: {
+    batting: BattingStatDto[];
+    bowling: BowlingStatDto[];
+  };
+  overall: {
+    batting: BattingStatDto[];
+    bowling: BowlingStatDto[];
+  };
+}
+
 export const apiClient = {
   signup: (body: SignupRequest) =>
     request<{ token: string; user: AuthUser }>('/api/auth/signup', {
@@ -171,6 +209,9 @@ export const apiClient = {
   getMatchCycles: (id: string) =>
     request<{ cycles: MatchCycleDto[] }>(`/api/matches/${id}/cycles`),
 
+  getPlayerStats: (id: string) =>
+    request<MatchPlayerStatsDto>(`/api/matches/${id}/player-stats`),
+
   getHealth: () => request<{ status: string }>('/api/health'),
 
   getPredictionState: (id: string, token?: string | null) =>
@@ -195,6 +236,11 @@ export const apiClient = {
   getLeaderboard: (id: string) =>
     request<{ cycle: number; leaderboard: LeaderboardItem[] }>(
       `/api/matches/${id}/leaderboard`
+    ),
+
+  getOverallLeaderboard: (id: string) =>
+    request<{ leaderboard: LeaderboardItem[] }>(
+      `/api/matches/${id}/leaderboard/overall`
     ),
 
   getChatHistory: (id: string) =>
