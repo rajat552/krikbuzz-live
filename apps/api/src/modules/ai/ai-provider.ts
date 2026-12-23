@@ -167,6 +167,7 @@ class LocalAIProvider implements AIProvider {
 
 class OpenAICompatibleProvider implements AIProvider {
   private readonly baseUrl: string;
+  private quotaCooldownUntil = 0;
 
   constructor() {
     this.baseUrl = (env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
@@ -181,24 +182,35 @@ class OpenAICompatibleProvider implements AIProvider {
     if (!env.AI_API_KEY) {
       throw new ServiceUnavailableError('AI_API_KEY is not configured.', 'AI_UNAVAILABLE');
     }
+    if (Date.now() < this.quotaCooldownUntil) {
+      throw new Error('AI provider HTTP 429 (cooldown)');
+    }
 
-    const data = (await fetchJsonWithTimeout(`${this.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.AI_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.1,
-        max_tokens: 180,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
-    })) as { choices?: Array<{ message?: { content?: string } }> };
+    let data: { choices?: Array<{ message?: { content?: string } }> };
+    try {
+      data = (await fetchJsonWithTimeout(`${this.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.AI_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          max_tokens: 180,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      })) as { choices?: Array<{ message?: { content?: string } }> };
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('HTTP 429')) {
+        this.quotaCooldownUntil = Date.now() + 60_000;
+      }
+      throw err;
+    }
 
     const content = data.choices?.[0]?.message?.content;
     if (!content) {
@@ -255,6 +267,21 @@ class OpenAICompatibleProvider implements AIProvider {
   }
 
   async classifyChat(text: string): Promise<ModerationResult> {
+    // Deterministic pre-filter catches obvious abuse immediately without consuming LLM quota
+    if (ABUSE_PATTERNS.some((re) => re.test(text))) {
+      return {
+        flagged: true,
+        reason: 'Abusive or inappropriate language detected.',
+      };
+    }
+
+    if (!env.AI_API_KEY) {
+      throw new ServiceUnavailableError(
+        'Chat moderation service is temporarily unavailable.',
+        'MODERATION_UNAVAILABLE'
+      );
+    }
+
     try {
       const systemPrompt =
         'Classify if the cricket fan chat message contains hate speech, slurs, harassment, threats, or severe profanity. Ordinary sports banter is allowed. Return JSON {"flagged": boolean, "reason": string}.';
@@ -264,8 +291,12 @@ class OpenAICompatibleProvider implements AIProvider {
         text,
         ModerationOutputSchema
       );
-    } catch {
-      // Fail closed on moderation provider outage
+    } catch (err) {
+      // On free-tier quota exhaustion (HTTP 429), degrade safely to the deterministic abuse filter above
+      if (err instanceof Error && err.message.includes('HTTP 429')) {
+        return { flagged: false };
+      }
+      // Fail closed on genuine moderation provider outage / misconfiguration
       throw new ServiceUnavailableError(
         'Chat moderation service is temporarily unavailable.',
         'MODERATION_UNAVAILABLE'
