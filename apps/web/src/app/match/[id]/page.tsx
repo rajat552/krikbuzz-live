@@ -38,11 +38,13 @@ import {
   type InningsSummaryDto,
   WS_BASE_URL,
 } from '@/lib/api-client';
+import { MatchAnalytics } from '@/components/match-analytics';
 import { useAuth } from '@/lib/auth-context';
 
 type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'stale';
-type MobileTab = 'feed' | 'scorecard' | 'overs' | 'predict' | 'chat' | 'ask';
-type FeedView = 'balls' | 'scorecard' | 'overs';
+type MobileTab = 'feed' | 'scorecard' | 'overs' | 'analytics' | 'predict' | 'chat' | 'ask';
+type FeedView = 'balls' | 'scorecard' | 'overs' | 'analytics';
+type BallFilter = 'all' | 'boundaries' | 'wickets' | 'extras';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -74,6 +76,7 @@ export default function MatchCentrePage() {
   const [liveInnings, setLiveInnings] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<MobileTab>('feed');
   const [feedView, setFeedView] = useState<FeedView>('balls');
+  const [ballFilter, setBallFilter] = useState<BallFilter>('all');
   const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
   const [wicketToast, setWicketToast] = useState<string | null>(null);
   const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(false);
@@ -1013,6 +1016,7 @@ export default function MatchCentrePage() {
             { id: 'feed', label: 'Ball Feed', icon: Activity },
             { id: 'scorecard', label: 'Scorecard', icon: Trophy },
             { id: 'overs', label: 'Overs', icon: Wifi },
+            { id: 'analytics', label: 'Analytics', icon: Sparkles },
             { id: 'predict', label: 'Predict', icon: Trophy },
             { id: 'chat', label: 'Chat', icon: MessageSquare },
             { id: 'ask', label: 'Ask AI', icon: Sparkles },
@@ -1028,6 +1032,7 @@ export default function MatchCentrePage() {
                 setActiveTab(tab.id);
                 if (tab.id === 'scorecard') setFeedView('scorecard');
                 if (tab.id === 'overs') setFeedView('overs');
+                if (tab.id === 'analytics') setFeedView('analytics');
                 if (tab.id === 'feed') setFeedView('balls');
               }}
               className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded px-2.5 py-2 text-xs font-bold transition ${
@@ -1045,11 +1050,11 @@ export default function MatchCentrePage() {
 
       {/* Main Content Grid */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left: Ball-by-ball Feed, Live Scorecard & Overs */}
+        {/* Left: Ball-by-ball Feed, Live Scorecard, Overs & Analytics */}
         <section
           id="feed"
-          aria-label="Ball-by-ball feed, scorecard, and overs"
-          className={`lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' || activeTab === 'overs' ? 'block' : 'hidden lg:block'}`}
+          aria-label="Ball-by-ball feed, scorecard, overs, and analytics"
+          className={`lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' || activeTab === 'overs' || activeTab === 'analytics' ? 'block' : 'hidden lg:block'}`}
         >
           <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
@@ -1087,6 +1092,17 @@ export default function MatchCentrePage() {
                 >
                   Overs
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setFeedView('analytics')}
+                  className={`rounded px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider transition ${
+                    feedView === 'analytics'
+                      ? 'bg-[var(--color-primary)] text-white'
+                      : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-elevated)]'
+                  }`}
+                >
+                  Analytics
+                </button>
               </div>
               <span className="text-xs tabular-nums text-[var(--color-text-muted)]">
                 {feedView === 'balls'
@@ -1095,7 +1111,7 @@ export default function MatchCentrePage() {
               </span>
             </div>
 
-            {feedView === 'scorecard' || feedView === 'overs' ? (() => {
+            {feedView === 'scorecard' || feedView === 'overs' || feedView === 'analytics' ? (() => {
               const inningsList = scorecardQuery.data?.innings ?? [];
               const targetInningsNo = selectedInnings ?? innings;
               const activeInn =
@@ -1134,7 +1150,9 @@ export default function MatchCentrePage() {
                     </span>
                   </div>
 
-                  {feedView === 'overs' ? (
+                  {feedView === 'analytics' ? (
+                    <MatchAnalytics inningsList={inningsList} activeInnings={activeInn} />
+                  ) : feedView === 'overs' ? (
                     <div className="space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
                       {activeInn.overSummaries.length === 0 ? (
                         <p className="py-8 text-center text-xs text-[var(--color-text-muted)]">
@@ -1318,9 +1336,46 @@ export default function MatchCentrePage() {
               <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
                 Waiting for the next delivery from the live simulator...
               </div>
-            ) : (
-              <ul className="mt-3 divide-y divide-[var(--color-border)] max-h-[700px] overflow-y-auto pr-1">
-                {balls.map((b) => {
+            ) : (() => {
+              const filteredBalls = balls.filter((b) => {
+                if (ballFilter === 'boundaries') return b.batterRuns === 4 || b.batterRuns === 6;
+                if (ballFilter === 'wickets') return b.isWicket;
+                if (ballFilter === 'extras') return !b.isLegal || b.byeRuns > 0 || b.legbyeRuns > 0;
+                return true;
+              });
+
+              return (
+                <>
+                  <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Ball feed filters">
+                    {(
+                      [
+                        { id: 'all', label: 'All' },
+                        { id: 'boundaries', label: '4s & 6s' },
+                        { id: 'wickets', label: 'Wickets' },
+                        { id: 'extras', label: 'Extras' },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setBallFilter(f.id)}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                          ballFilter === f.id
+                            ? 'bg-[var(--color-secondary)] text-white'
+                            : 'border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  {filteredBalls.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-[var(--color-text-muted)]">
+                      No deliveries match the selected filter in the last {balls.length} balls.
+                    </div>
+                  ) : (
+                    <ul className="mt-3 divide-y divide-[var(--color-border)] max-h-[700px] overflow-y-auto pr-1">
+                      {filteredBalls.map((b) => {
                   const comm = commentaries[b.seq];
                   const overBallLabel = b.legalBallNo
                     ? `${b.over - 1}.${b.legalBallNo}`
@@ -1386,7 +1441,10 @@ export default function MatchCentrePage() {
                   );
                 })}
               </ul>
-            )}
+                  )}
+                </>
+              );
+            })()}
           </div>
         </section>
 
