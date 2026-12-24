@@ -113,6 +113,7 @@ export default function SignupPage() {
 
         {error && (
           <div
+            id="signup-error"
             role="alert"
             className="mt-5 rounded-md border border-red-300 bg-[var(--color-danger-soft)] px-4 py-3 text-xs font-medium text-[var(--color-danger)]"
           >
@@ -143,6 +144,8 @@ export default function SignupPage() {
                 type="text"
                 required
                 maxLength={80}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'signup-error' : undefined}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--color-surface)] focus:outline-none focus:ring-2 focus:ring-[#8b1e24]/25"
@@ -165,6 +168,8 @@ export default function SignupPage() {
                 type="email"
                 required
                 autoComplete="email"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'signup-error' : undefined}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--color-surface)] focus:outline-none focus:ring-2 focus:ring-[#8b1e24]/25"
@@ -188,6 +193,8 @@ export default function SignupPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'signup-error' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] py-2.5 pl-10 pr-10 text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--color-surface)] focus:outline-none focus:ring-2 focus:ring-[#8b1e24]/25"
