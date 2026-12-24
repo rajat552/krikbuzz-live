@@ -16,9 +16,14 @@ export const viewport: Viewport = {
   themeColor: '#8b1e24',
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var k='krikbuzz_theme';var s=localStorage.getItem(k);var m=(s==='dark'||s==='light')?s:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="flex min-h-screen flex-col bg-[var(--color-background)] text-[var(--color-text-primary)]">
         <Providers>
           <a
