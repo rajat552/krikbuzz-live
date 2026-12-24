@@ -599,7 +599,6 @@ export default function MatchCentrePage() {
   }, []);
 
   const submitAskQuestion = async (question: string) => {
-    if (!token) return;
     const q = question.trim();
     if (!q) return;
     setAskError(null);
@@ -2131,8 +2130,7 @@ export default function MatchCentrePage() {
                 <span className="text-[11px] text-[var(--color-text-muted)]">Grounded DB Q&amp;A · Voice</span>
               </div>
 
-              {user ? (
-                <form onSubmit={handleAsk} className="mt-3 space-y-3">
+              <form onSubmit={handleAsk} className="mt-3 space-y-3">
                   <div className="flex flex-wrap gap-1.5" role="group" aria-label="Suggested match questions">
                     {[
                       'Who is the top scorer?',
@@ -2162,7 +2160,7 @@ export default function MatchCentrePage() {
                       value={askInput}
                       onChange={(e) => setAskInput(e.target.value)}
                       placeholder="e.g. Who is the top scorer?"
-                      className="flex-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--color-surface)] focus:outline-none"
+                      className="min-w-0 flex-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--color-surface)] focus:outline-none"
                     />
                     <button
                       type="button"
@@ -2244,14 +2242,6 @@ export default function MatchCentrePage() {
                     </div>
                   )}
                 </form>
-              ) : (
-                <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
-                  <Link href="/login" className="font-bold text-[var(--color-primary-text)] hover:underline">
-                    Sign in
-                  </Link>{' '}
-                  to ask grounded questions about live match stats.
-                </p>
-              )}
             </div>
           </section>
         </div>
