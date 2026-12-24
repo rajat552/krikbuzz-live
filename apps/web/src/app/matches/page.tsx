@@ -1,11 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ArrowRight, Calendar, CheckCircle2, Radio, RefreshCw } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 
 export default function MatchesAndCyclesPage() {
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const matchesQuery = useQuery({
     queryKey: ['matches'],
     queryFn: apiClient.getMatches,
@@ -31,14 +33,23 @@ export default function MatchesAndCyclesPage() {
         </div>
         <button
           type="button"
-          onClick={() => {
-            void matchesQuery.refetch();
-            void cyclesQuery.refetch();
+          disabled={isRefreshing}
+          onClick={async () => {
+            setIsRefreshing(true);
+            try {
+              await Promise.all([
+                matchesQuery.refetch(),
+                cyclesQuery.refetch(),
+                new Promise((r) => setTimeout(r, 350)),
+              ]);
+            } finally {
+              setIsRefreshing(false);
+            }
           }}
-          className="inline-flex items-center gap-1.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)] disabled:opacity-60 transition"
         >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Refresh</span>
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
         </button>
       </div>
 
