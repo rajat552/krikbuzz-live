@@ -223,8 +223,8 @@ Implemented in `apps/api/src/modules/ai/ai-provider.ts`, `outbox/commentary-work
 ```mermaid
 flowchart TB
   subgraph Commentary["Async Ball Commentary"]
-    BallTx["Ball Committed + OutboxEvent Created"] --> Outbox["CommentaryWorker (500ms poll)"]
-    Outbox --> LLM1["AI Provider (ball fields only) or Deterministic Fallback"]
+    BallTx["Ball Committed + OutboxEvent Created"] --> Outbox["CommentaryWorker (1s poll, FIFO batch 20)"]
+    Outbox --> LLM1["AI Provider (ball fields only) or Cooldown Fast-Fallback"]
     LLM1 --> Guard1["Validate player names & numbers"]
     Guard1 --> SaveComm["Save Commentary (llm/fallback) -> Broadcast /ws"]
   end
@@ -237,8 +237,8 @@ flowchart TB
   end
 ```
 
-- **Commentary:** Never runs inside the simulator's ball commit/broadcast path. Retries up to 3 attempts, then falls back to `buildDeterministicCommentary()`.
-- **Ask the Match:** Supports `current_score`, `top_scorer`, `batter_stats`, `bowler_stats`, `total_wickets`, and `over_runs`. Never lets the LLM invent statistics.
+- **Commentary:** Never runs inside the simulator's ball commit/broadcast path. Retries transient errors up to 3 attempts, and immediately stores deterministic `fallback` commentary when `openaiQuotaCooldownUntil` is active on HTTP `429` so live commentary never stalls. `GET /api/matches/:id/commentaries` filters `ballSeq <= match.lastSeq`.
+- **Ask the Match:** Supports 11 allowlisted SQL-backed intents (`current_score`, `top_scorer`, `top_bowler`, `batter_stats`, `bowler_stats`, `total_wickets`, `over_runs`, `partnership`, `extras_boundaries`, `recent_over`, `chase_status`). Never lets the LLM invent statistics.
 - **Innings Summary (G2):** Triggered on innings completion (`summary.service.ts`), producing 3 evidence-grounded highlights with deterministic fallback.
 
 ---
@@ -266,7 +266,7 @@ Additive endpoints used by the UI: `GET /api/matches/:id`, `/scorecard`, `/playe
 
 - **Framework:** Next.js 15 App Router (`apps/web/src/app/`), React 19, Tailwind CSS v4.
 - **State & Caching:** `AuthProvider` (`auth-context.tsx`) manages Bearer JWTs; TanStack Query (`providers.tsx`) hydrates initial match/leaderboard/scorecard state; `/match/[id]/page.tsx` maintains a `ballMapRef` + `lastSeqRef` reducer so REST gap-fills and `/ws` live frames merge in strict `seq` order without duplicates.
-- **Components:** `navbar.tsx` (desktop header, dark `MATCHES` strip, 5-tab mobile bottom nav), `footer.tsx`, `match-analytics.tsx` (SVG Manhattan, Worm, and Phase Breakdown charts), `go-back-button.tsx`, `not-found.tsx`, `error.tsx`.
+- **Components:** `navbar.tsx` (desktop header, dark `MATCHES` strip, 5-tab mobile bottom nav), `footer.tsx`, `match-analytics.tsx` (Delivery Outcome Breakdown, interactive Manhattan bar chart, Worm cumulative chart with wicket markers, Phase Breakdown), `go-back-button.tsx`, `not-found.tsx`, `error.tsx`.
 
 ---
 
