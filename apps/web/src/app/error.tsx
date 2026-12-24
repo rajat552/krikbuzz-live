@@ -14,7 +14,7 @@ export default function GlobalError({
       role="alert"
       className="mx-auto max-w-lg py-12"
     >
-      <div className="rounded-lg border border-red-300 bg-[var(--color-surface)] p-6 sm:p-8 text-center shadow-xs">
+      <div className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-surface)] p-6 sm:p-8 text-center shadow-xs">
         <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-danger-soft)] text-[var(--color-danger)]">
           <AlertTriangle className="h-6 w-6" aria-hidden="true" />
         </div>
