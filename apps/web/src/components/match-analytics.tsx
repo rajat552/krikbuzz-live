@@ -114,7 +114,7 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
             </h3>
           </div>
           <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3 space-y-2.5">
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-stone-200">
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
               <div
                 style={{ width: `${(dist.dots / distTotal) * 100}%` }}
                 className="bg-stone-500"
@@ -170,7 +170,7 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
       {/* Manhattan Chart (Over-by-Over Runs + Wicket Markers + Tap Inspector) */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
             Manhattan · Runs Per Over ({activeInnings.battingTeam.shortName})
           </h3>
           <span className="text-[11px] text-[var(--color-text-muted)]">
@@ -184,8 +184,8 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
         ) : (
           <div className="space-y-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3">
             {inspectedOver && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs">
-                <span className="font-bold text-[var(--color-primary)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs">
+                <span className="font-bold text-[var(--color-primary-text)]">
                   Over {inspectedOver.overNo} · {inspectedOver.bowlerName}
                 </span>
                 <span className="tabular-nums font-semibold text-[var(--color-text-primary)]">
@@ -203,23 +203,23 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                 role="img"
                 aria-label={`Manhattan bar chart showing runs per over for ${activeInnings.battingTeam.name}`}
               >
-                <line x1="28" y1="145" x2="450" y2="145" stroke="#D8D1C7" strokeWidth="1" />
+                <line x1="28" y1="145" x2="450" y2="145" stroke="var(--color-chart-axis)" strokeWidth="1" />
                 <line
                   x1="28"
                   y1="85"
                   x2="450"
                   y2="85"
-                  stroke="#ECE6DD"
+                  stroke="var(--color-chart-grid)"
                   strokeDasharray="3 3"
                   strokeWidth="1"
                 />
-                <text x="4" y="148" fontSize="9" fill="#78716C">
+                <text x="4" y="148" fontSize="9" fill="var(--color-text-muted)">
                   0
                 </text>
-                <text x="4" y="88" fontSize="9" fill="#78716C">
+                <text x="4" y="88" fontSize="9" fill="var(--color-text-muted)">
                   {Math.round(maxOverRuns / 2)}
                 </text>
-                <text x="4" y="28" fontSize="9" fill="#78716C">
+                <text x="4" y="28" fontSize="9" fill="var(--color-text-muted)">
                   {maxOverRuns}
                 </text>
 
@@ -243,8 +243,8 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                         width={barW}
                         height={barH}
                         rx="2"
-                        fill={ov.wickets > 0 ? '#8B1E24' : '#0F5E6E'}
-                        stroke={isSelected ? '#1F1B1A' : 'none'}
+                        fill={ov.wickets > 0 ? 'var(--color-chart-bar-wicket)' : 'var(--color-chart-bar)'}
+                        stroke={isSelected ? 'var(--color-text-primary)' : 'none'}
                         strokeWidth={isSelected ? '1.5' : '0'}
                       />
                       {ov.wickets > 0 && (
@@ -252,7 +252,7 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                           cx={x + barW / 2}
                           cy={Math.max(10, y - 6)}
                           r="3.5"
-                          fill="#DC2626"
+                          fill="var(--color-danger)"
                         />
                       )}
                       <text
@@ -261,7 +261,7 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                         textAnchor="middle"
                         fontSize="9"
                         fontWeight={isSelected ? '700' : '400'}
-                        fill={isSelected ? '#8B1E24' : '#57534E'}
+                        fill={isSelected ? 'var(--color-primary-text)' : 'var(--color-chart-label)'}
                       >
                         {ov.overNo}
                       </text>
@@ -277,19 +277,19 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
       {/* Worm Chart (Cumulative Runs Comparison + Wicket Markers) */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-secondary)]">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-secondary)]">
             Worm Chart · Cumulative Runs &amp; Wickets
           </h3>
           <div className="flex items-center gap-3 text-[11px] font-semibold">
             {inn1 && (
-              <span className="inline-flex items-center gap-1 text-[var(--color-primary)]">
-                <span className="inline-block h-2 w-2 rounded-full bg-[var(--color-primary)]" />
+              <span className="inline-flex items-center gap-1 text-[var(--color-primary-text)]">
+                <span className="inline-block h-2 w-2 rounded-full bg-[var(--color-chart-line-1)]" />
                 {inn1.battingTeam.shortName} (Inn 1)
               </span>
             )}
             {inn2 && (
-              <span className="inline-flex items-center gap-1 text-[var(--color-info)]">
-                <span className="inline-block h-2 w-2 rounded-full bg-[var(--color-info)]" />
+              <span className="inline-flex items-center gap-1 text-[var(--color-info-text)]">
+                <span className="inline-block h-2 w-2 rounded-full bg-[var(--color-chart-line-2)]" />
                 {inn2.battingTeam.shortName} (Inn 2)
               </span>
             )}
@@ -307,23 +307,23 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
               role="img"
               aria-label="Worm chart comparing cumulative runs by over across innings"
             >
-              <line x1="34" y1="148" x2="448" y2="148" stroke="#D8D1C7" strokeWidth="1" />
+              <line x1="34" y1="148" x2="448" y2="148" stroke="var(--color-chart-axis)" strokeWidth="1" />
               <line
                 x1="34"
                 y1="86"
                 x2="448"
                 y2="86"
-                stroke="#ECE6DD"
+                stroke="var(--color-chart-grid)"
                 strokeDasharray="3 3"
                 strokeWidth="1"
               />
-              <text x="4" y="151" fontSize="9" fill="#78716C">
+              <text x="4" y="151" fontSize="9" fill="var(--color-text-muted)">
                 0
               </text>
-              <text x="4" y="89" fontSize="9" fill="#78716C">
+              <text x="4" y="89" fontSize="9" fill="var(--color-text-muted)">
                 {Math.round(maxWormRuns / 2)}
               </text>
-              <text x="4" y="27" fontSize="9" fill="#78716C">
+              <text x="4" y="27" fontSize="9" fill="var(--color-text-muted)">
                 {maxWormRuns}
               </text>
 
@@ -331,7 +331,7 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                 <>
                   <polyline
                     fill="none"
-                    stroke="#8B1E24"
+                    stroke="var(--color-chart-line-1)"
                     strokeWidth="2.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -352,8 +352,8 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                           cx={c.x}
                           cy={c.y}
                           r="3.5"
-                          fill="#8B1E24"
-                          stroke="#FFFFFF"
+                          fill="var(--color-chart-line-1)"
+                          stroke="var(--color-surface)"
                           strokeWidth="1.2"
                         >
                           <title>{`Inn 1 Ov ${p.overNo}: ${p.runs} (${p.wickets} wkt)`}</title>
@@ -366,7 +366,7 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                 <>
                   <polyline
                     fill="none"
-                    stroke="#0F5E6E"
+                    stroke="var(--color-chart-line-2)"
                     strokeWidth="2.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -387,8 +387,8 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                           cx={c.x}
                           cy={c.y}
                           r="3.5"
-                          fill="#0F5E6E"
-                          stroke="#FFFFFF"
+                          fill="var(--color-chart-line-2)"
+                          stroke="var(--color-surface)"
                           strokeWidth="1.2"
                         >
                           <title>{`Inn 2 Ov ${p.overNo}: ${p.runs} (${p.wickets} wkt)`}</title>
@@ -397,10 +397,10 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
                     })}
                 </>
               )}
-              <text x="34" y="163" fontSize="9" fill="#57534E">
+              <text x="34" y="163" fontSize="9" fill="var(--color-chart-label)">
                 0 ov
               </text>
-              <text x="430" y="163" fontSize="9" fill="#57534E">
+              <text x="430" y="163" fontSize="9" fill="var(--color-chart-label)">
                 {maxOvers} ov
               </text>
             </svg>
