@@ -21,9 +21,9 @@
 ![WebSocket](https://img.shields.io/badge/WebSocket-Raw_ws-0F5E6E?style=flat-square)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791?style=flat-square&logo=postgresql&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-6-2D3748?style=flat-square&logo=prisma)
-![Tests](https://img.shields.io/badge/Tests-22%2F22_Passed-15693F?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-23%2F23_Passed-15693F?style=flat-square)
 ![Playwright](https://img.shields.io/badge/E2E-Playwright_Pass-15693F?style=flat-square)
-![WS Benchmark](https://img.shields.io/badge/50--Client_WS-Max_182ms-8B1E24?style=flat-square)
+![WS Benchmark](https://img.shields.io/badge/50--Client_WS-Max_17ms-8B1E24?style=flat-square)
 
 [🚀 Live Demo (Vercel)](https://krikbuzz-live-beta.vercel.app) · [🏗️ Architecture](./ARCHITECTURE.md)
 
@@ -70,16 +70,16 @@ I built **Krikbuzz Live** to solve this cleanly. Every delivery from the continu
 ### Implemented
 - **Auth & Roles (`fan` / `admin`):** Sign up and log in with Argon2id password hashing and HS256 JWT Bearer tokens. Public signups are always `fan`; admin simulation endpoints are enforced on the server.
 - **Continuous `demo` Ball Simulator:** Generates a valid cricket delivery every 2.5 seconds (`SIMULATOR_INTERVAL_MS=2500`), handling wides, no-balls, byes, leg-byes, wickets, innings transitions, and continuous match cycles.
-- **Live Scoreboard & Match Pulse:** Displays runs, wickets, legal-ball overs (`14.2`), CRR, target/RRR when chasing, live batter/bowler figures, and a deterministic **Match Pulse** strip (last 6 legal balls and boundary counts).
+- **Live Scoreboard & Match Pulse:** Displays runs, wickets, legal-ball overs (`14.2`), CRR, target/RRR when chasing, live batter/bowler figures, `Updated Xs ago` freshness, a sticky mobile mini-scorebar on scroll, and a deterministic **Match Pulse** strip (3-over momentum badge, last 6 legal balls, unbroken partnership, boundary tally, and projected score / chase equation).
 - **Raw WebSocket Fan-Out & Replay (`/ws`):** Broadcasts every committed ball in order. Reconnecting clients send `since=<lastSeq>` and receive every missed ball from PostgreSQL before live events resume.
-- **Ball-by-Ball, Scorecard, Overs & Analytics Tabs:** Filter deliveries (`All`, `4s & 6s`, `Wickets`, `Extras`), view Innings 1/2 batting/bowling tables with dismissals, Extras breakdown, Fall of Wickets, Partnerships, Over-by-Over cards, and SVG Manhattan / Worm / Phase Breakdown charts.
-- **Over Predictions & Live Leaderboard:** Fans predict `0-5`, `6-10`, or `11+` runs before an over starts. Predictions lock atomically on the first ball of the over, allow one pick per fan per over, and score `10` (exact) or `3` (adjacent) points.
+- **Ball-by-Ball, Scorecard, Overs & Analytics Tabs:** Filter deliveries (`All`, `4s & 6s`, `Wickets`, `Extras`), toggle sort (`Newest First` / `Oldest First`) with inline over-summary dividers, view Innings 1/2 batting/bowling tables (`O/M/R/W/0s/Econ`), dismissals, Extras, Total, Yet to Bat, Playing XI Squads, Fall of Wickets, Partnerships, Over-by-Over cards, and interactive **Analytics** (Phase Breakdown, Delivery Outcome Breakdown, tap-to-inspect Manhattan, and Worm with wicket markers).
+- **Over Predictions & Live Leaderboard:** Fans predict `0-5`, `6-10`, or `11+` runs before an over starts. Predictions lock atomically on the first ball of the over, allow one pick per fan per over, show recent over settlements, and score `10` (exact) or `3` (adjacent) points with personal `"You"` row highlighting.
 - **Moderated Fan Chat:** Per-match realtime chat limited to 5 messages per 10 seconds per user, with AI/pattern moderation blocking abuse with HTTP `422` before persistence or broadcast.
 - **AI Commentary, Ask the Match & Innings Summary:**
-  - Async outbox worker generates one commentary line per ball without blocking the live feed (clearly tagged `llm` or `fallback`).
-  - **Ask the Match** answers questions like `"Who is the top scorer?"` from SQL aggregates and refuses unsupported or prompt-injection questions. Includes browser Voice input/read-aloud toggles.
+  - Async outbox worker (`FIFO` batch `20`) generates one commentary line per ball without blocking the live feed (clearly tagged `llm` or `fallback`, with module-level 429 cooldown fast-fallback so live commentary never stalls).
+  - **Ask the Match** answers questions across 11 SQL-backed intents (`current_score`, `top_scorer`, `top_bowler`, `batter_stats`, `bowler_stats`, `total_wickets`, `over_runs`, `partnership`, `extras_boundaries`, `recent_over`, `chase_status`) and refuses unsupported or prompt-injection questions. Includes browser Voice input/read-aloud toggles and session Q&A history.
   - **Innings Summary (G2):** Generates 3 highlights from stored innings data when an innings finishes.
-- **Offline PWA Scorecard:** Service worker (`sw.js`) caches the app shell and public match/scorecard responses while `localStorage` keeps a timestamped offline snapshot.
+- **Offline PWA Scorecard:** Service worker (`sw.js` `krikbuzz-offline-v3`) caches the app shell and public match/scorecard/leaderboard/commentary responses while `localStorage` keeps a timestamped offline snapshot with `krikbuzz-offline.svg` and automatic online resync.
 
 ### Planned / Not Implemented
 - **Multi-instance Redis Pub/Sub (G1):** The WebSocket hub currently runs on a single Node.js instance. Horizontal scale-out with Redis is documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
@@ -240,10 +240,10 @@ All tests were run against an isolated local PostgreSQL 18 container (`localhost
 - **Typecheck:** `npm run typecheck` — **PASS** across all 4 workspaces
 - **Unit & API Integration Tests:** `npm test`
   - `packages/cricket-domain`: **9/9 passed** (`src/scoring.test.ts`)
-  - `apps/api`: **13/13 passed** (`src/tests/api.test.ts`)
+  - `apps/api`: **14/14 passed** (`src/tests/api.test.ts`)
 - **Production Build:** `npm run build` — **PASS** (`contracts`, `cricket-domain`, `api`, `web` 11/11 routes)
-- **50-Client WS Benchmark:** `npx tsx tests/load/ws-50-clients.ts` — **PASS** (`50` clients, `8` balls, `400/400` deliveries, `0` missing/duplicate/out-of-order, `commitToClientMs` `p50=2ms`, `p95=178ms`, `p99=182ms`, `max=182ms`, `fanoutSpreadMs` `max=17ms`)
-- **Playwright E2E:** `npx playwright test` — **PASS** (`1/1` passed in `tests/e2e/match-centre.spec.ts`, verifying signup, live WS, Scorecard, Partnerships, Overs, Analytics, Ball-by-Ball filters, predictions, moderated chat, Ask the Match, keyboard skip link, and `360x800` / `375x812` / `768x1024` mobile/tablet overflow)
+- **50-Client WS Benchmark:** `npx tsx tests/load/ws-50-clients.ts` — **PASS** (`50` clients, `8` balls, `400/400` deliveries, `0` missing/duplicate/out-of-order, `commitToClientMs` `p50=4ms`, `p95=15ms`, `p99=17ms`, `max=17ms`, `fanoutSpreadMs` `max=15ms`)
+- **Playwright E2E:** `npx playwright test` — **PASS** (`1/1` passed in `tests/e2e/match-centre.spec.ts`, verifying signup, live WS, Scorecard + Playing XI Squads, Partnerships, Overs, Analytics + Delivery Outcome Breakdown, Ball-by-Ball sort/filters, predictions, moderated chat, Ask the Match grounded chips, offline PWA banner + resync, keyboard skip link, and `360x800` / `375x812` / `768x1024` mobile/tablet overflow)
 
 ## Security
 
