@@ -347,7 +347,7 @@ export const apiClient = {
       token
     ),
 
-  askMatch: (id: string, body: AskRequest, token: string) =>
+  askMatch: (id: string, body: AskRequest, token?: string | null) =>
     request<{ answer: string }>(
       `/api/matches/${id}/ask`,
       { method: 'POST', body: JSON.stringify(body) },
