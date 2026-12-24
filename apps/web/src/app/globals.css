@@ -1,11 +1,16 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
   /* Brand: Pavilion Crimson & Espresso Ink */
   --color-primary: #8b1e24;
   --color-primary-hover: #70151a;
   --color-primary-active: #591014;
   --color-primary-soft: #f9ecec;
+  --color-primary-border: #e8c6c8;
+  --color-primary-text: #8b1e24;
 
   --color-secondary: #1f1b1a;
   --color-secondary-dark: #141110;
@@ -34,13 +39,84 @@
   /* Semantic & Data Visualization */
   --color-success: #15693f;
   --color-success-soft: #e8f5ee;
+  --color-success-border: #a7d7bc;
   --color-warning: #b45309;
   --color-warning-soft: #fdf6e7;
   --color-warning-border: #f2d09b;
   --color-danger: #b91c1c;
   --color-danger-soft: #fee2e2;
+  --color-danger-border: #fca5a5;
   --color-info: #0f5e6e;
   --color-info-soft: #e6f2f5;
+  --color-info-text: #0f5e6e;
+
+  /* Charts */
+  --color-chart-axis: #d8d1c7;
+  --color-chart-grid: #ece6dd;
+  --color-chart-label: #57534e;
+  --color-chart-bar: #0f5e6e;
+  --color-chart-bar-wicket: #8b1e24;
+  --color-chart-line-1: #8b1e24;
+  --color-chart-line-2: #0f5e6e;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Brand: Pavilion Crimson & Obsidian Charcoal */
+  --color-primary: #9e252c;
+  --color-primary-hover: #831d23;
+  --color-primary-active: #6b161b;
+  --color-primary-soft: #2b1518;
+  --color-primary-border: #5a262b;
+  --color-primary-text: #f38b90;
+
+  --color-secondary: #14161b;
+  --color-secondary-dark: #0b0c0f;
+
+  --color-accent: #e5a93c;
+  --color-accent-hover: #f0bc5e;
+  --color-accent-soft: #2b2313;
+
+  /* Backgrounds & Surfaces (Obsidian Sports Dashboard) */
+  --color-background: #0e0f12;
+  --color-surface: #16181d;
+  --color-surface-elevated: #1e2128;
+  --color-surface-muted: #262a33;
+
+  /* Typography */
+  --color-text-primary: #f3f4f6;
+  --color-text-secondary: #b8bec9;
+  --color-text-muted: #8b93a1;
+  --color-text-inverse: #ffffff;
+
+  /* Borders & Focus */
+  --color-border: #2a2e38;
+  --color-border-strong: #3c4250;
+  --color-focus-ring: #f38b90;
+
+  /* Semantic & Data Visualization */
+  --color-success: #4ade80;
+  --color-success-soft: #12291c;
+  --color-success-border: #1e4d33;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #292010;
+  --color-warning-border: #5c4518;
+  --color-danger: #f87171;
+  --color-danger-soft: #2c1517;
+  --color-danger-border: #632529;
+  --color-info: #0ea5e9;
+  --color-info-soft: #102632;
+  --color-info-text: #38bdf8;
+
+  /* Charts */
+  --color-chart-axis: #3c4250;
+  --color-chart-grid: #262a33;
+  --color-chart-label: #b8bec9;
+  --color-chart-bar: #38bdf8;
+  --color-chart-bar-wicket: #f87171;
+  --color-chart-line-1: #f38b90;
+  --color-chart-line-2: #38bdf8;
 }
 
 body {
@@ -48,6 +124,7 @@ body {
   color: var(--color-text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 .tabular-nums {
