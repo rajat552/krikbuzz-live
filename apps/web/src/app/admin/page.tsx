@@ -14,7 +14,7 @@ export default function AdminPage() {
   if (!user || user.role !== 'admin') {
     return (
       <div className="mx-auto max-w-lg py-10">
-        <div className="rounded-lg border border-red-300 bg-[var(--color-surface)] p-6 text-center shadow-xs">
+        <div className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-surface)] p-6 text-center shadow-xs">
           <Shield className="mx-auto h-8 w-8 text-[var(--color-danger)]" aria-hidden="true" />
           <h1 className="mt-3 text-xl font-extrabold text-[var(--color-text-primary)]">
             Admin Access Required
@@ -51,7 +51,7 @@ export default function AdminPage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Ensure the continuous{' '}
-          <code className="rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 font-semibold text-[var(--color-primary)]">
+          <code className="rounded bg-[var(--color-surface-elevated)] px-1.5 py-0.5 font-semibold text-[var(--color-primary-text)]">
             demo
           </code>{' '}
           match simulator is running.
@@ -75,7 +75,7 @@ export default function AdminPage() {
           </div>
         )}
         {errorMsg && (
-          <div className="mt-4 rounded-md border border-red-300 bg-[var(--color-danger-soft)] px-4 py-2.5 text-sm font-medium text-[var(--color-danger)]">
+          <div className="mt-4 rounded-md border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-4 py-2.5 text-sm font-medium text-[var(--color-danger)]">
             {errorMsg}
           </div>
         )}
