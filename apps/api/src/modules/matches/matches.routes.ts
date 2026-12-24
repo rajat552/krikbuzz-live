@@ -176,10 +176,21 @@ matchesRouter.get('/matches/:id/balls', async (req, res, next) => {
 matchesRouter.get('/matches/:id/commentaries', async (req, res, next) => {
   try {
     const matchId = String(req.params.id);
+    const match = await prisma.match.findUnique({
+      where: { id: matchId },
+      select: { id: true, lastSeq: true },
+    });
+    if (!match) {
+      throw new NotFoundError('Match not found.');
+    }
+
     const rows = await prisma.commentary.findMany({
-      where: { matchId },
+      where: {
+        matchId,
+        ballSeq: { lte: match.lastSeq },
+      },
       orderBy: { ballSeq: 'desc' },
-      take: 100,
+      take: 120,
     });
     res.status(200).json({
       commentaries: rows.map((c) => ({
