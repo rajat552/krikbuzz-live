@@ -15,9 +15,25 @@ export interface ScorecardBatterRow {
 export interface ScorecardBowlerRow {
   name: string;
   overs: string;
+  maidens: number;
   runsConceded: number;
   wickets: number;
+  dots: number;
   economy: number;
+}
+
+export interface SquadPlayerItem {
+  name: string;
+  roleLabel: string;
+  batOrder: number;
+}
+
+export interface ScoringDistribution {
+  dots: number;
+  onesToThrees: number;
+  fours: number;
+  sixes: number;
+  extrasBalls: number;
 }
 
 export interface FallOfWicketItem {
@@ -78,6 +94,10 @@ export interface InningsScorecard {
   };
   batting: ScorecardBatterRow[];
   bowling: ScorecardBowlerRow[];
+  yetToBat: SquadPlayerItem[];
+  battingSquad: SquadPlayerItem[];
+  bowlingSquad: SquadPlayerItem[];
+  scoringDistribution: ScoringDistribution;
   fallOfWickets: FallOfWicketItem[];
   partnerships: PartnershipItem[];
   overSummaries: OverSummaryItem[];
@@ -116,8 +136,28 @@ export async function getMatchScorecard(matchId: string): Promise<{
   const inningsRows = await prisma.innings.findMany({
     where: { matchId, cycleNo: match.currentCycleNo },
     include: {
-      battingTeam: { select: { shortName: true, name: true, color: true } },
-      bowlingTeam: { select: { shortName: true, name: true, color: true } },
+      battingTeam: {
+        select: {
+          shortName: true,
+          name: true,
+          color: true,
+          players: {
+            select: { name: true, roleLabel: true, batOrder: true },
+            orderBy: { batOrder: 'asc' },
+          },
+        },
+      },
+      bowlingTeam: {
+        select: {
+          shortName: true,
+          name: true,
+          color: true,
+          players: {
+            select: { name: true, roleLabel: true, batOrder: true },
+            orderBy: { batOrder: 'asc' },
+          },
+        },
+      },
     },
     orderBy: { inningsNo: 'asc' },
   });
@@ -136,8 +176,9 @@ export async function getMatchScorecard(matchId: string): Promise<{
     >();
     const bowlerMap = new Map<
       string,
-      { legalBalls: number; runsConceded: number; wickets: number }
+      { legalBalls: number; runsConceded: number; wickets: number; dots: number; maidens: number }
     >();
+    const bowlerOverStats = new Map<string, { bowlerName: string; legalBalls: number; runsConceded: number }>();
     const fallOfWickets: FallOfWicketItem[] = [];
     const partnerships: PartnershipItem[] = [];
     let currentPartnership: PartnershipItem | null = null;
@@ -148,6 +189,11 @@ export async function getMatchScorecard(matchId: string): Promise<{
     let byes = 0;
     let legByes = 0;
     let penalties = 0;
+    let distDots = 0;
+    let distOnesToThrees = 0;
+    let distFours = 0;
+    let distSixes = 0;
+    let distExtrasBalls = 0;
 
     for (const b of balls) {
       wides += b.wideRuns;
@@ -227,13 +273,33 @@ export async function getMatchScorecard(matchId: string): Promise<{
       }
 
       if (!bowlerMap.has(b.bowlerName)) {
-        bowlerMap.set(b.bowlerName, { legalBalls: 0, runsConceded: 0, wickets: 0 });
+        bowlerMap.set(b.bowlerName, { legalBalls: 0, runsConceded: 0, wickets: 0, dots: 0, maidens: 0 });
       }
       const bowl = bowlerMap.get(b.bowlerName)!;
       if (b.isLegal) bowl.legalBalls += 1;
-      bowl.runsConceded += b.batterRuns + b.wideRuns + b.noballRuns;
+      const conceded = b.batterRuns + b.wideRuns + b.noballRuns;
+      bowl.runsConceded += conceded;
+      if (b.isLegal && b.totalRuns === 0) bowl.dots += 1;
       if (b.isWicket && b.wicketType !== 'run_out' && b.wicketType !== 'run out') {
         bowl.wickets += 1;
+      }
+
+      const ovKey = `${b.overNo}:${b.bowlerName}`;
+      const bo = bowlerOverStats.get(ovKey) ?? { bowlerName: b.bowlerName, legalBalls: 0, runsConceded: 0 };
+      if (b.isLegal) bo.legalBalls += 1;
+      bo.runsConceded += conceded;
+      bowlerOverStats.set(ovKey, bo);
+
+      if (!b.isLegal) {
+        distExtrasBalls += 1;
+      } else if (b.batterRuns === 4) {
+        distFours += 1;
+      } else if (b.batterRuns === 6) {
+        distSixes += 1;
+      } else if (b.totalRuns === 0) {
+        distDots += 1;
+      } else {
+        distOnesToThrees += 1;
       }
 
       // Over-by-over summary
@@ -280,13 +346,26 @@ export async function getMatchScorecard(matchId: string): Promise<{
       dismissalText: st.dismissalText,
     }));
 
+    for (const bo of bowlerOverStats.values()) {
+      if (bo.legalBalls === 6 && bo.runsConceded === 0) {
+        const bowl = bowlerMap.get(bo.bowlerName);
+        if (bowl) bowl.maidens += 1;
+      }
+    }
+
     const bowling: ScorecardBowlerRow[] = Array.from(bowlerMap.entries()).map(([name, bw]) => ({
       name,
       overs: formatOvers(bw.legalBalls),
+      maidens: bw.maidens,
       runsConceded: bw.runsConceded,
       wickets: bw.wickets,
+      dots: bw.dots,
       economy: bw.legalBalls > 0 ? Number(((bw.runsConceded / bw.legalBalls) * 6).toFixed(2)) : 0,
     }));
+
+    const yetToBat: SquadPlayerItem[] = inn.battingTeam.players
+      .filter((p) => !batterMap.has(p.name))
+      .map((p) => ({ name: p.name, roleLabel: p.roleLabel, batOrder: p.batOrder }));
 
     if (currentPartnership) {
       currentPartnership.isUnbroken = true;
@@ -298,8 +377,16 @@ export async function getMatchScorecard(matchId: string): Promise<{
     return {
       inningsNo: inn.inningsNo,
       status: inn.status,
-      battingTeam: inn.battingTeam,
-      bowlingTeam: inn.bowlingTeam,
+      battingTeam: {
+        shortName: inn.battingTeam.shortName,
+        name: inn.battingTeam.name,
+        color: inn.battingTeam.color,
+      },
+      bowlingTeam: {
+        shortName: inn.bowlingTeam.shortName,
+        name: inn.bowlingTeam.name,
+        color: inn.bowlingTeam.color,
+      },
       score: buildScoreProjection(inn.runs, inn.wickets, inn.legalBalls, inn.targetRuns),
       extrasBreakdown: {
         total: wides + noballs + byes + legByes + penalties,
@@ -311,6 +398,16 @@ export async function getMatchScorecard(matchId: string): Promise<{
       },
       batting,
       bowling,
+      yetToBat,
+      battingSquad: inn.battingTeam.players,
+      bowlingSquad: inn.bowlingTeam.players,
+      scoringDistribution: {
+        dots: distDots,
+        onesToThrees: distOnesToThrees,
+        fours: distFours,
+        sixes: distSixes,
+        extrasBalls: distExtrasBalls,
+      },
       fallOfWickets,
       partnerships,
       overSummaries,
