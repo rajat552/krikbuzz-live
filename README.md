@@ -49,21 +49,39 @@ I built **Krikbuzz Live** to solve this cleanly. Every delivery from the continu
 
 ## Screenshots
 
-### Home Dashboard
-![Krikbuzz Live Home Dashboard](docs/screenshots/home-dashboard.png)
+### Mobile-First Responsive Views (`375px–390px`)
 
-### Live Match Centre
-![Krikbuzz Live Match Centre](docs/screenshots/live-match-centre.png)
+| Mobile Home (Light) | Mobile Home (Dark) | Mobile Match Centre | Mobile Live Dashboard |
+|---|---|---|---|
+| ![Mobile Light Theme](docs/screenshots/mobile-theme-light.png) | ![Mobile Dark Theme](docs/screenshots/mobile-theme-dark.png) | ![Mobile Match Centre](docs/screenshots/mobile-match-centre.png) | ![Mobile Dashboard](docs/screenshots/mobile-dashboard.png) |
 
-### Gallery
+### Light & Dark Theme Toggle
+
+| Light Mode Switch | Dark Mode Switch |
+|---|---|
+| ![Theme Toggle Light](docs/screenshots/theme-toggle-light.png) | ![Theme Toggle Dark](docs/screenshots/theme-toggle-dark.png) |
+
+| Home Dashboard (Light) | Home Dashboard (Dark) |
+|---|---|
+| ![Home Light](docs/screenshots/home-light.png) | ![Home Dark](docs/screenshots/home-dark.png) |
+
+| Match Centre (Light) | Match Centre (Dark) |
+|---|---|
+| ![Match Centre Light](docs/screenshots/match-centre-light.png) | ![Match Centre Dark](docs/screenshots/match-centre-dark.png) |
+
+### Desktop Match Centre & Analytics Gallery
+
+| Home Dashboard | Live Match Centre |
+|---|---|
+| ![Krikbuzz Live Home Dashboard](docs/screenshots/home-dashboard.png) | ![Krikbuzz Live Match Centre](docs/screenshots/live-match-centre.png) |
 
 | Innings Scorecard & Partnerships | Match Analytics (Manhattan & Worm) |
 |---|---|
 | ![Innings Scorecard](docs/screenshots/scorecard.png) | ![Match Analytics](docs/screenshots/analytics.png) |
 
-| Stats & Prediction Leaderboard | Mobile Dashboard & Match Centre |
-|---|---|
-| ![Leaderboard](docs/screenshots/leaderboard.png) | ![Mobile Match Centre](docs/screenshots/mobile-match-centre.png) |
+| Stats & Prediction Leaderboard |
+|---|
+| ![Leaderboard](docs/screenshots/leaderboard.png) |
 
 ## Features
 
@@ -80,6 +98,7 @@ I built **Krikbuzz Live** to solve this cleanly. Every delivery from the continu
   - **Ask the Match** answers questions across 11 SQL-backed intents (`current_score`, `top_scorer`, `top_bowler`, `batter_stats`, `bowler_stats`, `total_wickets`, `over_runs`, `partnership`, `extras_boundaries`, `recent_over`, `chase_status`) and refuses unsupported or prompt-injection questions. Includes browser Voice input/read-aloud toggles and session Q&A history.
   - **Innings Summary (G2):** Generates 3 highlights from stored innings data when an innings finishes.
 - **Offline PWA Scorecard:** Service worker (`sw.js` `krikbuzz-offline-v3`) caches the app shell and public match/scorecard/leaderboard/commentary responses while `localStorage` keeps a timestamped offline snapshot with `krikbuzz-offline.svg` and automatic online resync.
+- **Global Light & Dark Theme Toggle:** Accessible header switch (`role="switch"`) with Warm Ivory Light Mode and Obsidian Dark Mode, zero-flash `<head>` initialization, system preference detection, and `localStorage` persistence.
 
 ### Planned / Not Implemented
 - **Multi-instance Redis Pub/Sub (G1):** The WebSocket hub currently runs on a single Node.js instance. Horizontal scale-out with Redis is documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
