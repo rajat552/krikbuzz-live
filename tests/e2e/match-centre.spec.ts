@@ -112,7 +112,17 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
       timeout: 8000,
     });
 
-    // 8. Mobile & Tablet viewport overflow checks (360x800, 375x812, 768x1024)
+    // 8. Theme toggle (Light <-> Dark) & persistence across reload
+    const themeSwitch = page.getByRole('switch', { name: /Switch to dark mode/i });
+    await expect(themeSwitch).toBeVisible();
+    await themeSwitch.click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('switch', { name: /Switch to light mode/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    // 9. Mobile & Tablet viewport overflow checks (360x800, 375x812, 768x1024)
     for (const vp of [
       { width: 360, height: 800 },
       { width: 375, height: 812 },
