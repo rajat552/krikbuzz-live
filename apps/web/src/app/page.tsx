@@ -20,6 +20,7 @@ import { apiClient } from '@/lib/api-client';
 
 export default function HomePage() {
   const [showNotice, setShowNotice] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const matchesQuery = useQuery({
     queryKey: ['matches'],
@@ -76,15 +77,26 @@ export default function HomePage() {
         </div>
         <button
           type="button"
-          onClick={() => {
-            void matchesQuery.refetch();
-            void ballsQuery.refetch();
-            void playerStatsQuery.refetch();
+          disabled={isRefreshing}
+          onClick={async () => {
+            setIsRefreshing(true);
+            try {
+              await Promise.all([
+                matchesQuery.refetch(),
+                ballsQuery.refetch(),
+                leaderboardQuery.refetch(),
+                cyclesQuery.refetch(),
+                playerStatsQuery.refetch(),
+                new Promise((r) => setTimeout(r, 350)),
+              ]);
+            } finally {
+              setIsRefreshing(false);
+            }
           }}
-          className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] disabled:opacity-60 transition"
         >
-          <RefreshCw className="h-3 w-3" aria-hidden="true" />
-          <span>Refresh</span>
+          <RefreshCw className={`h-3 w-3 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
         </button>
       </div>
 
