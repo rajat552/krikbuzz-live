@@ -317,6 +317,17 @@ export async function getMatchPredictionState(matchId: string, userId?: string) 
     take: 5,
   });
 
+  const recentSettled = await prisma.predictionWindow.findMany({
+    where: {
+      matchId,
+      cycleNo: match.currentCycleNo,
+      inningsNo: match.currentInningsNo,
+      status: 'settled',
+    },
+    orderBy: { overNo: 'desc' },
+    take: 5,
+  });
+
   const userPredictions = userId
     ? await prisma.prediction.findMany({
         where: {
@@ -338,6 +349,11 @@ export async function getMatchPredictionState(matchId: string, userId?: string) 
       over: w.overNo,
       status: w.status,
       actualRuns: w.actualRuns,
+      actualBucket: w.actualBucket ? fromPrismaBucket(w.actualBucket) : null,
+    })),
+    recentSettled: recentSettled.map((w) => ({
+      over: w.overNo,
+      actualRuns: w.actualRuns ?? 0,
       actualBucket: w.actualBucket ? fromPrismaBucket(w.actualBucket) : null,
     })),
     myPredictions: userPredictions.map((p) => ({
