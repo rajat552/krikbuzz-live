@@ -27,10 +27,21 @@ export default function HomePage() {
     refetchInterval: 4000,
   });
 
+  const matches = matchesQuery.data?.matches ?? [];
+  const demoMatch = matches[0];
+  const tailSince = demoMatch ? Math.max(0, demoMatch.lastSeq - 8) : 0;
+
   const ballsQuery = useQuery({
-    queryKey: ['home-latest-balls'],
-    queryFn: () => apiClient.getBalls('demo', 0),
+    queryKey: ['home-latest-balls', demoMatch?.id, tailSince],
+    queryFn: () => apiClient.getBalls(demoMatch!.id, tailSince),
+    enabled: Boolean(demoMatch),
     refetchInterval: 5000,
+  });
+
+  const playerStatsQuery = useQuery({
+    queryKey: ['home-player-stats'],
+    queryFn: () => apiClient.getPlayerStats('demo'),
+    refetchInterval: 8000,
   });
 
   const leaderboardQuery = useQuery({
@@ -45,31 +56,50 @@ export default function HomePage() {
     refetchInterval: 10000,
   });
 
-  const matches = matchesQuery.data?.matches ?? [];
-  const demoMatch = matches[0];
   const latestBalls = (ballsQuery.data?.balls ?? []).slice(-6).reverse();
   const topLeaders = (leaderboardQuery.data?.leaderboard ?? []).slice(0, 5);
   const recentCycles = (cyclesQuery.data?.cycles ?? []).slice(0, 3);
+  const topBatter = playerStatsQuery.data?.currentCycle.batting[0] ?? null;
+  const topBowler = playerStatsQuery.data?.currentCycle.bowling[0] ?? null;
 
   return (
     <div className="space-y-4">
+      {/* Compact Editorial Page Heading & Freshness */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-extrabold tracking-tight text-[var(--color-text-primary)] sm:text-xl">
+            Live Cricket Match Centre
+          </h1>
+          <p className="text-xs text-[var(--color-text-secondary)]">
+            Sequenced delivery stream, over predictions, AI commentary, and grounded Q&amp;A.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            void matchesQuery.refetch();
+            void ballsQuery.refetch();
+            void playerStatsQuery.refetch();
+          }}
+          className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+        >
+          <RefreshCw className="h-3 w-3" aria-hidden="true" />
+          <span>Refresh</span>
+        </button>
+      </div>
+
       {/* 1. Horizontal Live Match Scorecards Strip */}
       <section aria-label="Live Match Scorecards" className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
             Live &amp; Recent Matches
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              void matchesQuery.refetch();
-              void ballsQuery.refetch();
-            }}
-            className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-          >
-            <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            <span>Refresh</span>
-          </button>
+          </h2>
+          {demoMatch && (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
+              <span>Seq #{demoMatch.lastSeq}</span>
+            </span>
+          )}
         </div>
 
         {matchesQuery.isLoading ? (
@@ -382,6 +412,95 @@ export default function HomePage() {
                   ordered reconnect replay, predict the next over&apos;s runs, chat with fans, and ask
                   questions backed by PostgreSQL aggregates.
                 </p>
+
+                {/* Recent 6-ball strip & Top Performers */}
+                {latestBalls.length > 0 && (
+                  <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
+                        Recent Balls
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {latestBalls
+                          .slice()
+                          .reverse()
+                          .map((b) => (
+                            <span
+                              key={b.seq}
+                              className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
+                                b.isWicket
+                                  ? 'bg-[var(--color-danger)] text-white'
+                                  : b.batterRuns >= 4
+                                    ? 'bg-[var(--color-primary)] text-white'
+                                    : 'border border-[var(--color-border)] bg-white text-[var(--color-text-primary)]'
+                              }`}
+                            >
+                              {b.isWicket ? 'W' : b.totalRuns}
+                            </span>
+                          ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {(topBatter || topBowler) && (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {topBatter && (
+                      <Link
+                        href="/leaderboard"
+                        className="flex items-center gap-2.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-2.5 hover:border-[var(--color-primary)] transition"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white"
+                          style={{ backgroundColor: topBatter.teamColor || '#8B1E24' }}
+                        >
+                          {topBatter.name
+                            .split(' ')
+                            .map((p) => p[0])
+                            .join('')
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-accent)]">
+                            Top Batter
+                          </div>
+                          <div className="truncate text-xs font-bold text-[var(--color-text-primary)]">
+                            {topBatter.name} · {topBatter.runs} ({topBatter.balls})
+                          </div>
+                        </div>
+                      </Link>
+                    )}
+                    {topBowler && (
+                      <Link
+                        href="/leaderboard"
+                        className="flex items-center gap-2.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-2.5 hover:border-[var(--color-secondary)] transition"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white"
+                          style={{ backgroundColor: topBowler.teamColor || '#0F5E6E' }}
+                        >
+                          {topBowler.name
+                            .split(' ')
+                            .map((p) => p[0])
+                            .join('')
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-secondary)]">
+                            Top Bowler
+                          </div>
+                          <div className="truncate text-xs font-bold text-[var(--color-text-primary)]">
+                            {topBowler.name} · {topBowler.wickets}/{topBowler.runsConceded} ({topBowler.overs})
+                          </div>
+                        </div>
+                      </Link>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
