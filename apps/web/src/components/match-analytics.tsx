@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { InningsScorecardDto } from '@/lib/api-client';
 
 interface MatchAnalyticsProps {
@@ -14,7 +15,9 @@ function getCumulativeSeries(inn: InningsScorecardDto) {
     return {
       overNo: ov.overNo,
       runs: Number(runsPart) || 0,
+      overRuns: ov.runs,
       wickets: ov.wickets,
+      bowlerName: ov.bowlerName,
     };
   });
 }
@@ -39,8 +42,13 @@ function computePhases(inn: InningsScorecardDto) {
 
 export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsProps) {
   const oversAsc = [...activeInnings.overSummaries].sort((a, b) => a.overNo - b.overNo);
+  const [selectedOverNo, setSelectedOverNo] = useState<number | null>(null);
+
   const maxOverRuns = Math.max(12, ...oversAsc.map((o) => o.runs));
   const phases = computePhases(activeInnings);
+
+  const inspectedOver =
+    oversAsc.find((o) => o.overNo === selectedOverNo) ?? oversAsc[oversAsc.length - 1] ?? null;
 
   // Worm chart data across up to 2 innings
   const inn1 = inningsList.find((i) => i.inningsNo === 1);
@@ -54,11 +62,15 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
   );
   const maxOvers = Math.max(10, ...s1.map((p) => p.overNo), ...s2.map((p) => p.overNo));
 
-  const wormPoint = (overNo: number, runs: number) => {
-    const x = 34 + ((overNo / maxOvers) * 410);
-    const y = 148 - ((runs / maxWormRuns) * 124);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  };
+  const wormCoord = (overNo: number, runs: number) => ({
+    x: 34 + (overNo / maxOvers) * 410,
+    y: 148 - (runs / maxWormRuns) * 124,
+  });
+
+  const dist = activeInnings.scoringDistribution;
+  const distTotal = dist
+    ? dist.dots + dist.onesToThrees + dist.fours + dist.sixes + dist.extrasBalls
+    : 0;
 
   return (
     <div className="mt-4 space-y-5">
@@ -93,74 +105,180 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
         </div>
       </div>
 
-      {/* Manhattan Chart (Over-by-Over Runs + Wicket Markers) */}
+      {/* Delivery Scoring Distribution */}
+      {dist && distTotal > 0 && (
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-secondary)]">
+              Delivery Outcome Breakdown ({distTotal} deliveries)
+            </h3>
+          </div>
+          <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3 space-y-2.5">
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-stone-200">
+              <div
+                style={{ width: `${(dist.dots / distTotal) * 100}%` }}
+                className="bg-stone-500"
+                title={`Dots: ${dist.dots}`}
+              />
+              <div
+                style={{ width: `${(dist.onesToThrees / distTotal) * 100}%` }}
+                className="bg-[#0F5E6E]"
+                title={`1s-3s: ${dist.onesToThrees}`}
+              />
+              <div
+                style={{ width: `${(dist.fours / distTotal) * 100}%` }}
+                className="bg-[#C47F17]"
+                title={`Fours: ${dist.fours}`}
+              />
+              <div
+                style={{ width: `${(dist.sixes / distTotal) * 100}%` }}
+                className="bg-[#8B1E24]"
+                title={`Sixes: ${dist.sixes}`}
+              />
+              <div
+                style={{ width: `${(dist.extrasBalls / distTotal) * 100}%` }}
+                className="bg-amber-300"
+                title={`Wides/No-balls: ${dist.extrasBalls}`}
+              />
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] tabular-nums text-[var(--color-text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-stone-500" />
+                Dots: <strong className="text-[var(--color-text-primary)]">{dist.dots}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#0F5E6E]" />
+                1s–3s: <strong className="text-[var(--color-text-primary)]">{dist.onesToThrees}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#C47F17]" />
+                4s: <strong className="text-[var(--color-text-primary)]">{dist.fours}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#8B1E24]" />
+                6s: <strong className="text-[var(--color-text-primary)]">{dist.sixes}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-amber-400" />
+                Wd/Nb: <strong className="text-[var(--color-text-primary)]">{dist.extrasBalls}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Manhattan Chart (Over-by-Over Runs + Wicket Markers + Tap Inspector) */}
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
             Manhattan · Runs Per Over ({activeInnings.battingTeam.shortName})
           </h3>
-          <span className="text-[11px] text-[var(--color-text-muted)]">Red dot = wicket(s)</span>
+          <span className="text-[11px] text-[var(--color-text-muted)]">
+            Tap a bar to inspect · Red dot = wicket(s)
+          </span>
         </div>
         {oversAsc.length === 0 ? (
           <p className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] py-6 text-center text-xs text-[var(--color-text-muted)]">
             No overs bowled yet for Manhattan chart.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3">
-            <svg
-              viewBox="0 0 460 170"
-              className="h-40 w-full min-w-[360px]"
-              role="img"
-              aria-label={`Manhattan bar chart showing runs per over for ${activeInnings.battingTeam.name}`}
-            >
-              {/* Baseline */}
-              <line x1="28" y1="145" x2="450" y2="145" stroke="#D8D1C7" strokeWidth="1" />
-              <line x1="28" y1="85" x2="450" y2="85" stroke="#ECE6DD" strokeDasharray="3 3" strokeWidth="1" />
-              <text x="4" y="148" fontSize="9" fill="#78716C">0</text>
-              <text x="4" y="88" fontSize="9" fill="#78716C">{Math.round(maxOverRuns / 2)}</text>
-              <text x="4" y="28" fontSize="9" fill="#78716C">{maxOverRuns}</text>
+          <div className="space-y-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3">
+            {inspectedOver && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs">
+                <span className="font-bold text-[var(--color-primary)]">
+                  Over {inspectedOver.overNo} · {inspectedOver.bowlerName}
+                </span>
+                <span className="tabular-nums font-semibold text-[var(--color-text-primary)]">
+                  {inspectedOver.runs} runs
+                  {inspectedOver.wickets > 0 ? ` · ${inspectedOver.wickets} wkt` : ''} · Score{' '}
+                  {inspectedOver.cumulativeScore}
+                </span>
+              </div>
+            )}
 
-              {oversAsc.map((ov, idx) => {
-                const slotW = 415 / Math.max(oversAsc.length, 6);
-                const barW = Math.min(18, Math.max(8, slotW - 4));
-                const x = 32 + idx * slotW;
-                const barH = Math.max(2, (ov.runs / maxOverRuns) * 116);
-                const y = 145 - barH;
-                return (
-                  <g key={ov.overNo}>
-                    <rect
-                      x={x}
-                      y={y}
-                      width={barW}
-                      height={barH}
-                      rx="2"
-                      fill={ov.wickets > 0 ? '#8B1E24' : '#0F5E6E'}
-                    />
-                    {ov.wickets > 0 && (
-                      <circle cx={x + barW / 2} cy={Math.max(10, y - 6)} r="3.5" fill="#DC2626" />
-                    )}
-                    <text
-                      x={x + barW / 2}
-                      y="159"
-                      textAnchor="middle"
-                      fontSize="9"
-                      fill="#57534E"
+            <div className="overflow-x-auto">
+              <svg
+                viewBox="0 0 460 170"
+                className="h-40 w-full min-w-[360px]"
+                role="img"
+                aria-label={`Manhattan bar chart showing runs per over for ${activeInnings.battingTeam.name}`}
+              >
+                <line x1="28" y1="145" x2="450" y2="145" stroke="#D8D1C7" strokeWidth="1" />
+                <line
+                  x1="28"
+                  y1="85"
+                  x2="450"
+                  y2="85"
+                  stroke="#ECE6DD"
+                  strokeDasharray="3 3"
+                  strokeWidth="1"
+                />
+                <text x="4" y="148" fontSize="9" fill="#78716C">
+                  0
+                </text>
+                <text x="4" y="88" fontSize="9" fill="#78716C">
+                  {Math.round(maxOverRuns / 2)}
+                </text>
+                <text x="4" y="28" fontSize="9" fill="#78716C">
+                  {maxOverRuns}
+                </text>
+
+                {oversAsc.map((ov, idx) => {
+                  const slotW = 415 / Math.max(oversAsc.length, 6);
+                  const barW = Math.min(18, Math.max(8, slotW - 4));
+                  const x = 32 + idx * slotW;
+                  const barH = Math.max(2, (ov.runs / maxOverRuns) * 116);
+                  const y = 145 - barH;
+                  const isSelected = inspectedOver?.overNo === ov.overNo;
+                  return (
+                    <g
+                      key={ov.overNo}
+                      className="cursor-pointer"
+                      onClick={() => setSelectedOverNo(ov.overNo)}
                     >
-                      {ov.overNo}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+                      <title>{`Over ${ov.overNo} (${ov.bowlerName}): ${ov.runs} runs, ${ov.wickets} wkt`}</title>
+                      <rect
+                        x={x}
+                        y={y}
+                        width={barW}
+                        height={barH}
+                        rx="2"
+                        fill={ov.wickets > 0 ? '#8B1E24' : '#0F5E6E'}
+                        stroke={isSelected ? '#1F1B1A' : 'none'}
+                        strokeWidth={isSelected ? '1.5' : '0'}
+                      />
+                      {ov.wickets > 0 && (
+                        <circle
+                          cx={x + barW / 2}
+                          cy={Math.max(10, y - 6)}
+                          r="3.5"
+                          fill="#DC2626"
+                        />
+                      )}
+                      <text
+                        x={x + barW / 2}
+                        y="159"
+                        textAnchor="middle"
+                        fontSize="9"
+                        fontWeight={isSelected ? '700' : '400'}
+                        fill={isSelected ? '#8B1E24' : '#57534E'}
+                      >
+                        {ov.overNo}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
           </div>
         )}
       </div>
 
-      {/* Worm Chart (Cumulative Runs Comparison) */}
+      {/* Worm Chart (Cumulative Runs Comparison + Wicket Markers) */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-secondary)]">
-            Worm Chart · Cumulative Runs
+            Worm Chart · Cumulative Runs &amp; Wickets
           </h3>
           <div className="flex items-center gap-3 text-[11px] font-semibold">
             {inn1 && (
@@ -190,33 +308,101 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
               aria-label="Worm chart comparing cumulative runs by over across innings"
             >
               <line x1="34" y1="148" x2="448" y2="148" stroke="#D8D1C7" strokeWidth="1" />
-              <line x1="34" y1="86" x2="448" y2="86" stroke="#ECE6DD" strokeDasharray="3 3" strokeWidth="1" />
-              <text x="4" y="151" fontSize="9" fill="#78716C">0</text>
-              <text x="4" y="89" fontSize="9" fill="#78716C">{Math.round(maxWormRuns / 2)}</text>
-              <text x="4" y="27" fontSize="9" fill="#78716C">{maxWormRuns}</text>
+              <line
+                x1="34"
+                y1="86"
+                x2="448"
+                y2="86"
+                stroke="#ECE6DD"
+                strokeDasharray="3 3"
+                strokeWidth="1"
+              />
+              <text x="4" y="151" fontSize="9" fill="#78716C">
+                0
+              </text>
+              <text x="4" y="89" fontSize="9" fill="#78716C">
+                {Math.round(maxWormRuns / 2)}
+              </text>
+              <text x="4" y="27" fontSize="9" fill="#78716C">
+                {maxWormRuns}
+              </text>
 
               {s1.length > 0 && (
-                <polyline
-                  fill="none"
-                  stroke="#8B1E24"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={`34,148 ${s1.map((p) => wormPoint(p.overNo, p.runs)).join(' ')}`}
-                />
+                <>
+                  <polyline
+                    fill="none"
+                    stroke="#8B1E24"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={`34,148 ${s1
+                      .map((p) => {
+                        const c = wormCoord(p.overNo, p.runs);
+                        return `${c.x.toFixed(1)},${c.y.toFixed(1)}`;
+                      })
+                      .join(' ')}`}
+                  />
+                  {s1
+                    .filter((p) => p.wickets > 0)
+                    .map((p) => {
+                      const c = wormCoord(p.overNo, p.runs);
+                      return (
+                        <circle
+                          key={`w1-${p.overNo}`}
+                          cx={c.x}
+                          cy={c.y}
+                          r="3.5"
+                          fill="#8B1E24"
+                          stroke="#FFFFFF"
+                          strokeWidth="1.2"
+                        >
+                          <title>{`Inn 1 Ov ${p.overNo}: ${p.runs} (${p.wickets} wkt)`}</title>
+                        </circle>
+                      );
+                    })}
+                </>
               )}
               {s2.length > 0 && (
-                <polyline
-                  fill="none"
-                  stroke="#0F5E6E"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={`34,148 ${s2.map((p) => wormPoint(p.overNo, p.runs)).join(' ')}`}
-                />
+                <>
+                  <polyline
+                    fill="none"
+                    stroke="#0F5E6E"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={`34,148 ${s2
+                      .map((p) => {
+                        const c = wormCoord(p.overNo, p.runs);
+                        return `${c.x.toFixed(1)},${c.y.toFixed(1)}`;
+                      })
+                      .join(' ')}`}
+                  />
+                  {s2
+                    .filter((p) => p.wickets > 0)
+                    .map((p) => {
+                      const c = wormCoord(p.overNo, p.runs);
+                      return (
+                        <circle
+                          key={`w2-${p.overNo}`}
+                          cx={c.x}
+                          cy={c.y}
+                          r="3.5"
+                          fill="#0F5E6E"
+                          stroke="#FFFFFF"
+                          strokeWidth="1.2"
+                        >
+                          <title>{`Inn 2 Ov ${p.overNo}: ${p.runs} (${p.wickets} wkt)`}</title>
+                        </circle>
+                      );
+                    })}
+                </>
               )}
-              <text x="34" y="163" fontSize="9" fill="#57534E">0 ov</text>
-              <text x="430" y="163" fontSize="9" fill="#57534E">{maxOvers} ov</text>
+              <text x="34" y="163" fontSize="9" fill="#57534E">
+                0 ov
+              </text>
+              <text x="430" y="163" fontSize="9" fill="#57534E">
+                {maxOvers} ov
+              </text>
             </svg>
           </div>
         )}
