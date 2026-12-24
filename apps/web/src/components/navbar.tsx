@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 const NAV_LINKS = [
   { href: '/', label: 'Live Scores' },
@@ -126,14 +127,15 @@ export function Navbar() {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <ThemeToggle />
               {!ready ? (
                 <div className="h-8 w-24 animate-pulse rounded-full bg-white/20" />
               ) : user ? (
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-[var(--color-text-primary)] shadow-sm">
-                    <UserIcon className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                  <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text-primary)] shadow-sm">
+                    <UserIcon className="h-3.5 w-3.5 text-[var(--color-primary-text)]" aria-hidden="true" />
                     <span>{user.name}</span>
-                    <span className="rounded bg-[var(--color-primary-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                    <span className="rounded bg-[var(--color-primary-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary-text)]">
                       {user.role}
                     </span>
                   </div>
