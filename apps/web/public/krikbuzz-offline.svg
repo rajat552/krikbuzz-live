@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" role="img" aria-hidden="true">
+  <circle cx="60" cy="60" r="50" fill="#FDF6E7" stroke="#F2D09B" stroke-width="2" />
+  <ellipse cx="60" cy="98" rx="34" ry="5" fill="#E8DFD3" />
+  <!-- Three Cricket Stumps -->
+  <rect x="42" y="42" width="5" height="52" rx="2" fill="#8B1E24" stroke="#1F1B1A" stroke-width="1.8" />
+  <rect x="57.5" y="42" width="5" height="52" rx="2" fill="#8B1E24" stroke="#1F1B1A" stroke-width="1.8" />
+  <rect x="73" y="42" width="5" height="52" rx="2" fill="#8B1E24" stroke="#1F1B1A" stroke-width="1.8" />
+  <!-- Bails -->
+  <rect x="41" y="38" width="16" height="4" rx="2" fill="#C47F17" stroke="#1F1B1A" stroke-width="1.5" />
+  <rect x="63" y="38" width="16" height="4" rx="2" fill="#C47F17" stroke="#1F1B1A" stroke-width="1.5" />
+  <!-- Disconnected Signal Arc & Slash -->
+  <path d="M40 28C46 23 53 20 60 20C67 20 74 23 80 28" stroke="#0F5E6E" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4" />
+  <path d="M48 34C52 31 56 29.5 60 29.5C64 29.5 68 31 72 34" stroke="#0F5E6E" stroke-width="2.5" stroke-linecap="round" />
+  <line x1="86" y1="22" x2="34" y2="74" stroke="#B91C1C" stroke-width="3.5" stroke-linecap="round" />
+</svg>
