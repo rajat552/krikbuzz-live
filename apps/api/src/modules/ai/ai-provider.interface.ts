@@ -35,10 +35,15 @@ export interface ModerationResult {
 export type AskIntent =
   | 'current_score'
   | 'top_scorer'
+  | 'top_bowler'
   | 'batter_stats'
   | 'bowler_stats'
   | 'total_wickets'
   | 'over_runs'
+  | 'partnership'
+  | 'extras_boundaries'
+  | 'recent_over'
+  | 'chase_status'
   | 'unsupported';
 
 export interface QuestionIntentResult {
