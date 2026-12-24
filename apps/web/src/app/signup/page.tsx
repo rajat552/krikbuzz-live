@@ -71,7 +71,7 @@ export default function SignupPage() {
           <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
             Signed in as <strong className="text-[var(--color-text-primary)]">{user.name}</strong> ({user.email})
           </p>
-          <div className="mt-2 inline-block rounded-full bg-[var(--color-primary-soft)] px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-[var(--color-primary)]">
+          <div className="mt-2 inline-block rounded-full bg-[var(--color-primary-soft)] px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-[var(--color-primary-text)]">
             {user.role}
           </div>
 
@@ -115,13 +115,13 @@ export default function SignupPage() {
           <div
             id="signup-error"
             role="alert"
-            className="mt-5 rounded-md border border-red-300 bg-[var(--color-danger-soft)] px-4 py-3 text-xs font-medium text-[var(--color-danger)]"
+            className="mt-5 rounded-md border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-4 py-3 text-xs font-medium text-[var(--color-danger)]"
           >
             <span>{error}</span>
             {isDuplicate && (
               <Link
                 href="/login"
-                className="ml-2 font-bold text-[var(--color-primary)] underline hover:text-[var(--color-primary-hover)]"
+                className="ml-2 font-bold text-[var(--color-primary-text)] underline hover:text-[var(--color-primary-hover)]"
               >
                 Sign in instead →
               </Link>
@@ -226,7 +226,7 @@ export default function SignupPage() {
 
         <p className="mt-6 text-center text-xs text-[var(--color-text-secondary)]">
           Already have an account?{' '}
-          <Link href="/login" className="font-bold text-[var(--color-primary)] hover:underline">
+          <Link href="/login" className="font-bold text-[var(--color-primary-text)] hover:underline">
             Sign in
           </Link>
         </p>
