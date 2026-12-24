@@ -175,10 +175,138 @@ export async function askMatchQuestion(
       break;
     }
 
+    case 'top_bowler': {
+      const rows = await prisma.$queryRaw<
+        Array<{ bowler_name: string; wickets: bigint; runs_conceded: bigint; legal_balls: bigint }>
+      >`SELECT bowler_name,
+               COUNT(*) FILTER (WHERE is_wicket = true AND COALESCE(wicket_type, '') <> 'run_out' AND COALESCE(wicket_type, '') <> 'run out')::bigint AS wickets,
+               COALESCE(SUM(batter_runs + wide_runs + noball_runs), 0)::bigint AS runs_conceded,
+               COUNT(*) FILTER (WHERE is_legal = true)::bigint AS legal_balls
+        FROM balls
+        WHERE match_id = ${matchId}
+          AND cycle_no = ${cycleNo}
+          AND innings_no = ${inningsNo}
+        GROUP BY bowler_name
+        ORDER BY wickets DESC, runs_conceded ASC, bowler_name ASC
+        LIMIT 1`;
+
+      if (rows.length === 0) {
+        factsText = `No deliveries have been bowled yet in innings ${inningsNo} of cycle ${cycleNo}.`;
+      } else {
+        const top = rows[0];
+        const overs = formatOvers(Number(top.legal_balls));
+        factsText = `The leading bowler in innings ${inningsNo} (cycle ${cycleNo}) is ${top.bowler_name} with ${Number(top.wickets)} wicket${Number(top.wickets) === 1 ? '' : 's'} for ${Number(top.runs_conceded)} runs in ${overs} overs.`;
+      }
+      break;
+    }
+
+    case 'partnership': {
+      const innBalls = await prisma.ball.findMany({
+        where: { matchId, cycleNo, inningsNo },
+        orderBy: { seq: 'asc' },
+        select: {
+          strikerName: true,
+          nonStrikerName: true,
+          batterRuns: true,
+          totalRuns: true,
+          wideRuns: true,
+          isLegal: true,
+          isWicket: true,
+        },
+      });
+      if (innBalls.length === 0) {
+        factsText = `No deliveries have been bowled yet in innings ${inningsNo} of cycle ${cycleNo}.`;
+        break;
+      }
+      let pRuns = 0;
+      let pBalls = 0;
+      let wicketCount = 0;
+      let b1 = innBalls[0].strikerName;
+      let b2 = innBalls[0].nonStrikerName;
+      for (const b of innBalls) {
+        if (pBalls === 0 && pRuns === 0) {
+          b1 = b.strikerName;
+          b2 = b.nonStrikerName;
+        }
+        pRuns += b.totalRuns;
+        if (b.isLegal) pBalls += 1;
+        if (b.isWicket) {
+          wicketCount += 1;
+          pRuns = 0;
+          pBalls = 0;
+        }
+      }
+      if (pBalls === 0 && pRuns === 0 && currentInnings.status === 'completed') {
+        factsText = `Innings ${inningsNo} of cycle ${cycleNo} is completed at ${currentInnings.runs}/${currentInnings.wickets}.`;
+      } else {
+        const last = innBalls[innBalls.length - 1];
+        const standPair = pRuns === 0 && pBalls === 0 ? `${b1} and ${b2}` : `${last.strikerName} and ${last.nonStrikerName}`;
+        factsText = `The current ${wicketCount === 0 ? 'opening' : `wicket #${wicketCount + 1}`} partnership between ${standPair} is ${pRuns} runs off ${pBalls} legal balls (innings ${inningsNo}, cycle ${cycleNo}).`;
+      }
+      break;
+    }
+
+    case 'extras_boundaries': {
+      const agg = await prisma.ball.aggregate({
+        where: { matchId, cycleNo, inningsNo },
+        _sum: {
+          wideRuns: true,
+          noballRuns: true,
+          byeRuns: true,
+          legbyeRuns: true,
+          extras: true,
+        },
+      });
+      const fours = await prisma.ball.count({
+        where: { matchId, cycleNo, inningsNo, batterRuns: 4 },
+      });
+      const sixes = await prisma.ball.count({
+        where: { matchId, cycleNo, inningsNo, batterRuns: 6 },
+      });
+      factsText = `In innings ${inningsNo} (cycle ${cycleNo}), ${currentInnings.battingTeam.name} have ${agg._sum.extras ?? 0} extras (wides ${agg._sum.wideRuns ?? 0}, no-balls ${agg._sum.noballRuns ?? 0}, byes ${agg._sum.byeRuns ?? 0}, leg-byes ${agg._sum.legbyeRuns ?? 0}) and have hit ${fours} fours and ${sixes} sixes.`;
+      break;
+    }
+
+    case 'recent_over': {
+      const latestBall = await prisma.ball.findFirst({
+        where: { matchId, cycleNo, inningsNo },
+        orderBy: { seq: 'desc' },
+        select: { overNo: true },
+      });
+      if (!latestBall) {
+        factsText = `No overs have been bowled yet in innings ${inningsNo} of cycle ${cycleNo}.`;
+        break;
+      }
+      const overBalls = await prisma.ball.findMany({
+        where: { matchId, cycleNo, inningsNo, overNo: latestBall.overNo },
+        orderBy: { seq: 'asc' },
+      });
+      const runs = overBalls.reduce((sum, b) => sum + b.totalRuns, 0);
+      const wkts = overBalls.filter((b) => b.isWicket).length;
+      const bowlerName = overBalls[0]?.bowlerName ?? 'the bowler';
+      factsText = `In over ${latestBall.overNo} (bowled by ${bowlerName}), ${runs} runs were scored and ${wkts} wicket${wkts === 1 ? '' : 's'} fell across ${overBalls.length} deliveries (innings ${inningsNo}, cycle ${cycleNo}).`;
+      break;
+    }
+
+    case 'chase_status': {
+      const totalBalls = match.formatOvers * 6;
+      const ballsRemaining = Math.max(0, totalBalls - currentInnings.legalBalls);
+      if (inningsNo === 1 || !currentInnings.targetRuns) {
+        const overs = formatOvers(currentInnings.legalBalls);
+        const rr = calculateRunRate(currentInnings.runs, currentInnings.legalBalls);
+        factsText = `${currentInnings.battingTeam.name} are batting first in innings 1 (${currentInnings.runs}/${currentInnings.wickets} in ${overs} overs, CRR ${rr}), with ${ballsRemaining} legal balls remaining—no target has been set yet.`;
+      } else {
+        const needed = Math.max(0, currentInnings.targetRuns - currentInnings.runs);
+        const rrr = ballsRemaining > 0 ? Number(((needed * 6) / ballsRemaining).toFixed(2)) : 0;
+        factsText = `${currentInnings.battingTeam.name} are chasing ${currentInnings.targetRuns} and need ${needed} more run${needed === 1 ? '' : 's'} from ${ballsRemaining} legal balls (required run rate ${rrr}).`;
+      }
+      break;
+    }
+
     case 'unsupported':
     default: {
       factsText =
-        'I can only answer questions about stored match data (current score, overs, run rate, wickets, top scorer, batter/bowler stats, and over runs). That information is not available in the match database.';
+        'I can only answer questions about stored match data (current score, overs, run rate, target/RRR, wickets, top scorer, top bowler, partnership, extras/boundaries, batter/bowler stats, and over runs). That information is not available in the match database.';
       break;
     }
   }
