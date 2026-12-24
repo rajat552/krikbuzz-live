@@ -7,13 +7,23 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     const unique = Date.now();
     const email = `e2e-${unique}@test.local`;
 
-    // 1. Landing page, match ticker, & keyboard skip link
+    // 1. Landing page, semantic h1, match ticker, & keyboard skip link (and no unbounded since=0 fetch once match loads)
+    let hitUnboundedBalls = false;
+    page.on('request', (req) => {
+      if (req.url().includes('/api/matches/demo/balls?since=0')) {
+        // Only count if demoMatch already had balls
+        hitUnboundedBalls = true;
+      }
+    });
     await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: /Live Cricket Match Centre/i })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Live Match Scorecards' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+    await page.waitForTimeout(500);
     await page.keyboard.press('Tab');
     const skipLink = page.getByRole('link', { name: /Skip to main content/i });
     await expect(skipLink).toBeFocused();
+    expect(hitUnboundedBalls).toBe(false);
 
     // 2. Signup flow + show/hide password toggle
     await page.goto('/signup');
@@ -33,6 +43,7 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     await expect(page.getByRole('region', { name: 'Live Scoreboard' })).toBeVisible();
     await page.getByRole('button', { name: 'Live Scorecard' }).click();
     await expect(page.getByRole('heading', { name: /Batting ·/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Playing XI Squads/i })).toBeVisible();
     if (await page.getByRole('heading', { name: 'Partnerships' }).isVisible()) {
       await expect(page.getByRole('heading', { name: 'Partnerships' })).toBeVisible();
     }
@@ -40,7 +51,11 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     await expect(page.getByText(/Over \d+ ·/i).first()).toBeVisible();
     await page.getByRole('button', { name: 'Analytics', exact: true }).click();
     await expect(page.getByRole('heading', { name: /Phase Breakdown/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Delivery Outcome Breakdown/i })).toBeVisible();
     await page.getByRole('button', { name: 'Ball-by-Ball' }).click();
+    await page.getByRole('button', { name: 'Newest First' }).click();
+    await expect(page.getByRole('button', { name: 'Oldest First' })).toBeVisible();
+    await page.getByRole('button', { name: 'Oldest First' }).click();
     await page.getByRole('button', { name: '4s & 6s' }).click();
     await page.getByRole('button', { name: 'All', exact: true }).click();
 
@@ -70,10 +85,14 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByText(/rejected by moderation/i)).toBeVisible({ timeout: 8000 });
 
-    // 6. Ask the Match (suggested grounded prompt chip + unsupported refusal)
+    // 6. Ask the Match (suggested grounded prompt chips + unsupported refusal)
     await page.getByRole('button', { name: 'What is the current score?' }).click();
     await page.getByRole('button', { name: 'Ask' }).click();
     await expect(page.getByText(/\d+\.\d+\s+overs/i)).toBeVisible({ timeout: 5000 });
+
+    await page.getByRole('button', { name: 'Who is the leading wicket taker?' }).click();
+    await page.getByRole('button', { name: 'Ask' }).click();
+    await expect(page.getByText(/leading bowler|deliveries/i).first()).toBeVisible({ timeout: 5000 });
 
     const askInput = page.getByLabel('Ask a question about the match');
     await askInput.fill('What is the weather forecast at the stadium?');
@@ -82,7 +101,18 @@ test.describe('Krikbuzz Live E2E & Accessibility', () => {
       timeout: 5000,
     });
 
-    // 7. Mobile & Tablet viewport overflow checks (360x800, 375x812, 768x1024)
+    // 7. Offline banner & Resync state check
+    await page.context().setOffline(true);
+    await expect(page.getByText(/Offline Mode — Showing Cached Scorecard/i)).toBeVisible({
+      timeout: 5000,
+    });
+    await expect(page.getByRole('button', { name: /Resync Now/i })).toBeVisible();
+    await page.context().setOffline(false);
+    await expect(page.getByText(/Offline Mode — Showing Cached Scorecard/i)).toBeHidden({
+      timeout: 8000,
+    });
+
+    // 8. Mobile & Tablet viewport overflow checks (360x800, 375x812, 768x1024)
     for (const vp of [
       { width: 360, height: 800 },
       { width: 375, height: 812 },
