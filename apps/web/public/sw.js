@@ -1,10 +1,12 @@
-const CACHE_NAME = 'krikbuzz-offline-v2';
+const CACHE_NAME = 'krikbuzz-offline-v3';
 const SHELL_URLS = ['/', '/match/demo', '/matches', '/leaderboard', '/about'];
 const PUBLIC_API_CACHE_PATHS = [
   '/api/matches',
   '/api/matches/demo',
   '/api/matches/demo/scorecard',
   '/api/matches/demo/player-stats',
+  '/api/matches/demo/leaderboard',
+  '/api/matches/demo/commentaries',
 ];
 
 self.addEventListener('install', (event) => {
