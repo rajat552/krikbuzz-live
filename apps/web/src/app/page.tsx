@@ -95,7 +95,7 @@ export default function HomePage() {
             Live &amp; Recent Matches
           </h2>
           {demoMatch && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary)]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary-text)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
               <span>Seq #{demoMatch.lastSeq}</span>
             </span>
@@ -111,7 +111,7 @@ export default function HomePage() {
         ) : matchesQuery.isError ? (
           <div
             role="alert"
-            className="rounded-md border border-red-300 bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]"
+            className="rounded-md border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]"
           >
             <p className="font-semibold">Unable to load live matches</p>
             <p className="mt-1 text-xs">
@@ -170,7 +170,7 @@ export default function HomePage() {
                   </div>
 
                   <div className="mt-2.5 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[var(--color-primary)]">
+                    <span className="font-semibold text-[var(--color-primary-text)]">
                       Live · CRR {demoMatch.score.runRate.toFixed(2)}
                     </span>
                     <span className="tabular-nums text-[11px] text-[var(--color-text-muted)]">
@@ -180,13 +180,13 @@ export default function HomePage() {
                 </Link>
 
                 <div className="flex items-center justify-end gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                  <Link href={`/match/${demoMatch.id}#predict`} className="hover:text-[var(--color-primary)]">
+                  <Link href={`/match/${demoMatch.id}#predict`} className="hover:text-[var(--color-primary-text)]">
                     PREDICT
                   </Link>
-                  <Link href="/leaderboard" className="hover:text-[var(--color-primary)]">
+                  <Link href="/leaderboard" className="hover:text-[var(--color-primary-text)]">
                     LEADERBOARD
                   </Link>
-                  <Link href="/matches" className="hover:text-[var(--color-primary)]">
+                  <Link href="/matches" className="hover:text-[var(--color-primary-text)]">
                     SCHEDULE
                   </Link>
                 </div>
@@ -217,16 +217,16 @@ export default function HomePage() {
                   <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
                     Started {new Date(c.startedAt).toLocaleTimeString()}
                   </p>
-                  <p className="mt-2.5 text-xs font-medium text-[var(--color-info)]">
+                  <p className="mt-2.5 text-xs font-medium text-[var(--color-info-text)]">
                     {c.resultSummary ?? 'Continuous T20 simulation in progress'}
                   </p>
                 </Link>
 
                 <div className="flex items-center justify-end gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                  <Link href="/matches" className="hover:text-[var(--color-primary)]">
+                  <Link href="/matches" className="hover:text-[var(--color-primary-text)]">
                     CYCLE RESULTS
                   </Link>
-                  <Link href="/match/demo" className="hover:text-[var(--color-primary)]">
+                  <Link href="/match/demo" className="hover:text-[var(--color-primary-text)]">
                     MATCH CENTRE
                   </Link>
                 </div>
@@ -244,35 +244,35 @@ export default function HomePage() {
           </span>
           <Link
             href="/match/demo"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary-text)] transition"
           >
-            <Activity className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+            <Activity className="h-3.5 w-3.5 text-[var(--color-primary-text)]" aria-hidden="true" />
             <span>Live Match Centre</span>
           </Link>
           <Link
             href="/match/demo#predict"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary-text)] transition"
           >
             <Trophy className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
             <span>Over Predictions</span>
           </Link>
           <Link
             href="/match/demo#chat"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary-text)] transition"
           >
-            <MessageSquare className="h-3.5 w-3.5 text-[var(--color-info)]" aria-hidden="true" />
+            <MessageSquare className="h-3.5 w-3.5 text-[var(--color-info-text)]" aria-hidden="true" />
             <span>Fan Chat</span>
           </Link>
           <Link
             href="/match/demo#ask"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary-text)] transition"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 text-[var(--color-primary-text)]" aria-hidden="true" />
             <span>Ask the Match (AI)</span>
           </Link>
           <Link
             href="/leaderboard"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary-text)] transition"
           >
             <Calendar className="h-3.5 w-3.5 text-[var(--color-text-secondary)]" aria-hidden="true" />
             <span>Leaderboard</span>
@@ -290,7 +290,7 @@ export default function HomePage() {
                 LIVE DEMO NOTICE
               </div>
               <p className="mt-0.5 text-[var(--color-text-secondary)]">
-                The <code className="rounded bg-amber-100/70 px-1 font-semibold">demo</code> match runs continuously with
+                The <code className="rounded bg-[var(--color-warning-soft)] px-1 font-semibold">demo</code> match runs continuously with
                 ordered WebSocket replay, 5 messages/10s AI-moderated chat, and SQL-grounded Ask the Match Q&amp;A.
               </p>
             </div>
@@ -299,7 +299,7 @@ export default function HomePage() {
             type="button"
             onClick={() => setShowNotice(false)}
             aria-label="Dismiss notice"
-            className="rounded p-1 text-[var(--color-warning)] hover:bg-amber-100"
+            className="rounded p-1 text-[var(--color-warning)] hover:bg-[var(--color-warning-soft)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -316,11 +316,11 @@ export default function HomePage() {
           <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
             <h2
               id="latest-balls-heading"
-              className="text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]"
+              className="text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]"
             >
               Latest Deliveries
             </h2>
-            <Link href="/match/demo" className="text-xs font-semibold text-[var(--color-info)] hover:underline">
+            <Link href="/match/demo" className="text-xs font-semibold text-[var(--color-info-text)] hover:underline">
               Full Feed
             </Link>
           </div>
@@ -332,7 +332,7 @@ export default function HomePage() {
               {latestBalls.map((b) => (
                 <li key={b.seq} className="py-3">
                   <Link href="/match/demo" className="group block">
-                    <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-primary)] group-hover:text-[var(--color-primary)]">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-primary)] group-hover:text-[var(--color-primary-text)]">
                       <span>
                         {b.over - 1}.{b.legalBallNo ?? b.delivery} · {b.bowler} to {b.batter}
                       </span>
@@ -341,7 +341,7 @@ export default function HomePage() {
                           b.isWicket
                             ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
                             : b.batterRuns >= 4
-                              ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                              ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary-text)]'
                               : 'bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)]'
                         }`}
                       >
@@ -432,7 +432,7 @@ export default function HomePage() {
                                   ? 'bg-[var(--color-danger)] text-white'
                                   : b.batterRuns >= 4
                                     ? 'bg-[var(--color-primary)] text-white'
-                                    : 'border border-[var(--color-border)] bg-white text-[var(--color-text-primary)]'
+                                    : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)]'
                               }`}
                             >
                               {b.isWicket ? 'W' : b.totalRuns}
@@ -490,7 +490,7 @@ export default function HomePage() {
                             .toUpperCase()}
                         </span>
                         <div className="min-w-0">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-secondary)]">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-info-text)]">
                             Top Bowler
                           </div>
                           <div className="truncate text-xs font-bold text-[var(--color-text-primary)]">
@@ -535,11 +535,11 @@ export default function HomePage() {
             <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
               <h2
                 id="home-leaders-heading"
-                className="text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]"
+                className="text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]"
               >
                 Top Predictors
               </h2>
-              <Link href="/leaderboard" className="text-xs font-semibold text-[var(--color-info)] hover:underline">
+              <Link href="/leaderboard" className="text-xs font-semibold text-[var(--color-info-text)] hover:underline">
                 View All
               </Link>
             </div>
@@ -553,12 +553,12 @@ export default function HomePage() {
                 {topLeaders.map((item) => (
                   <li key={item.userId} className="flex items-center justify-between py-2.5 text-xs">
                     <div className="flex items-center gap-2 font-semibold text-[var(--color-text-primary)]">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[11px] font-bold text-[var(--color-primary)] tabular-nums">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[11px] font-bold text-[var(--color-primary-text)] tabular-nums">
                         {item.rank}
                       </span>
                       <span className="truncate max-w-[120px]">{item.name}</span>
                     </div>
-                    <span className="font-bold tabular-nums text-[var(--color-primary)]">
+                    <span className="font-bold tabular-nums text-[var(--color-primary-text)]">
                       {item.points} pts
                     </span>
                   </li>
@@ -572,7 +572,7 @@ export default function HomePage() {
             className="mt-4 flex items-center justify-between rounded bg-[var(--color-surface-elevated)] px-3 py-2 text-xs font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)] transition"
           >
             <span>Predict Next Over</span>
-            <ChevronRight className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-[var(--color-primary-text)]" aria-hidden="true" />
           </Link>
         </section>
       </div>
