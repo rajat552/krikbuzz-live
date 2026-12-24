@@ -151,10 +151,10 @@ export default function LeaderboardPage() {
                   )}
                 </p>
                 <p className="mt-0.5 text-xs tabular-nums text-[var(--color-text-secondary)]">
-                  <strong className="text-sm font-extrabold text-[var(--color-primary)]">
+                  <strong className="text-sm font-extrabold text-[var(--color-primary-text)]">
                     {topBatter.runs}
                   </strong>{' '}
-                  runs ({topBatter.balls}b · {topBatter.fours}×4, {topBatter.sixes}×6 · SR{' '}
+                  runs ({topBatter.balls}b · {topBatter.fours}Ã—4, {topBatter.sixes}Ã—6 · SR{' '}
                   {topBatter.strikeRate.toFixed(1)})
                 </p>
               </div>
@@ -166,10 +166,10 @@ export default function LeaderboardPage() {
 
         <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-secondary)]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-info-text)]">
               Top Wicket Taker
             </span>
-            <Target className="h-4 w-4 text-[var(--color-secondary)]" aria-hidden="true" />
+            <Target className="h-4 w-4 text-[var(--color-info-text)]" aria-hidden="true" />
           </div>
           {topBowler ? (
             <div className="mt-2 flex items-center gap-3">
@@ -195,7 +195,7 @@ export default function LeaderboardPage() {
                   )}
                 </p>
                 <p className="mt-0.5 text-xs tabular-nums text-[var(--color-text-secondary)]">
-                  <strong className="text-sm font-extrabold text-[var(--color-secondary)]">
+                  <strong className="text-sm font-extrabold text-[var(--color-info-text)]">
                     {topBowler.wickets}
                   </strong>{' '}
                   {topBowler.wickets === 1 ? 'wicket' : 'wickets'} ({topBowler.overs} ov ·{' '}
@@ -210,10 +210,10 @@ export default function LeaderboardPage() {
 
         <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary-text)]">
               Prediction Leader
             </span>
-            <Award className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+            <Award className="h-4 w-4 text-[var(--color-primary-text)]" aria-hidden="true" />
           </div>
           {predictionRows[0] ? (
             <div className="mt-2">
@@ -221,7 +221,7 @@ export default function LeaderboardPage() {
                 {predictionRows[0].name}
               </p>
               <p className="mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
-                <strong className="text-sm font-extrabold text-[var(--color-primary)]">
+                <strong className="text-sm font-extrabold text-[var(--color-primary-text)]">
                   {predictionRows[0].points}
                 </strong>{' '}
                 pts ({predictionRows[0].exactCount ?? 0} exact hits)
@@ -291,7 +291,7 @@ export default function LeaderboardPage() {
       {isError && (
         <div
           role="alert"
-          className="rounded-md border border-red-300 bg-[var(--color-danger-soft)] p-5 text-sm text-[var(--color-danger)]"
+          className="rounded-md border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-5 text-sm text-[var(--color-danger)]"
         >
           Unable to load leaderboard. Please try again.
         </div>
@@ -321,7 +321,7 @@ export default function LeaderboardPage() {
               <tbody className="divide-y divide-[var(--color-border)]">
                 {battingRows.map((row, idx) => (
                   <tr key={row.name} className="hover:bg-[var(--color-surface-elevated)]">
-                    <td className="px-4 py-3 font-extrabold tabular-nums text-[var(--color-primary)]">
+                    <td className="px-4 py-3 font-extrabold tabular-nums text-[var(--color-primary-text)]">
                       {idx + 1}
                     </td>
                     <td className="px-4 py-3 font-semibold text-[var(--color-text-primary)]">
@@ -332,7 +332,7 @@ export default function LeaderboardPage() {
                         {row.teamShortName ?? '—'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
+                    <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[var(--color-primary-text)]">
                       {row.runs}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-text-secondary)]">
@@ -378,7 +378,7 @@ export default function LeaderboardPage() {
               <tbody className="divide-y divide-[var(--color-border)]">
                 {bowlingRows.map((row, idx) => (
                   <tr key={row.name} className="hover:bg-[var(--color-surface-elevated)]">
-                    <td className="px-4 py-3 font-extrabold tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 py-3 font-extrabold tabular-nums text-[var(--color-info-text)]">
                       {idx + 1}
                     </td>
                     <td className="px-4 py-3 font-semibold text-[var(--color-text-primary)]">
@@ -395,7 +395,7 @@ export default function LeaderboardPage() {
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-text-secondary)]">
                       {row.runsConceded}
                     </td>
-                    <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[var(--color-info-text)]">
                       {row.wickets}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
@@ -466,7 +466,7 @@ export default function LeaderboardPage() {
                           : 'hover:bg-[var(--color-surface-elevated)]'
                       }
                     >
-                      <td className="px-5 py-3.5 font-extrabold tabular-nums text-[var(--color-primary)]">
+                      <td className="px-5 py-3.5 font-extrabold tabular-nums text-[var(--color-primary-text)]">
                         #{row.rank}
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-[var(--color-text-primary)]">
@@ -480,7 +480,7 @@ export default function LeaderboardPage() {
                       <td className="px-5 py-3.5 text-right tabular-nums text-[var(--color-text-secondary)]">
                         {row.exactCount ?? 0}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
+                      <td className="px-5 py-3.5 text-right font-extrabold tabular-nums text-[var(--color-primary-text)]">
                         {row.points}
                       </td>
                     </tr>
