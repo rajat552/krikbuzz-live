@@ -164,7 +164,7 @@ export default function LeaderboardPage() {
                   <strong className="text-sm font-extrabold text-[var(--color-primary-text)]">
                     {topBatter.runs}
                   </strong>{' '}
-                  runs ({topBatter.balls}b · {topBatter.fours}Ã—4, {topBatter.sixes}Ã—6 · SR{' '}
+                  runs ({topBatter.balls}b · {topBatter.fours}&times;4, {topBatter.sixes}&times;6 · SR{' '}
                   {topBatter.strikeRate.toFixed(1)})
                 </p>
               </div>
@@ -326,16 +326,24 @@ export default function LeaderboardPage() {
                   <th className="px-4 py-3 text-right">4s</th>
                   <th className="px-4 py-3 text-right">6s</th>
                   <th className="px-4 py-3 text-right">SR</th>
+                  <th className="px-4 py-3 text-right">Impact</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]">
-                {battingRows.map((row, idx) => (
+                {battingRows.map((row, idx) => {
+                  const batImpact = Math.round(row.runs + row.fours * 1.5 + row.sixes * 2.5);
+                  return (
                   <tr key={row.name} className="hover:bg-[var(--color-surface-elevated)]">
                     <td className="px-4 py-3 font-extrabold tabular-nums text-[var(--color-primary-text)]">
                       {idx + 1}
                     </td>
                     <td className="px-4 py-3 font-semibold text-[var(--color-text-primary)]">
-                      {row.name}
+                      <span>{row.name}</span>
+                      {idx === 0 && (
+                        <span className="ml-2 inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                          Orange Cap
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-block rounded bg-[var(--color-surface-elevated)] px-2 py-0.5 text-xs font-bold text-[var(--color-text-secondary)]">
@@ -357,8 +365,12 @@ export default function LeaderboardPage() {
                     <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
                       {row.strikeRate.toFixed(1)}
                     </td>
+                    <td className="px-4 py-3 text-right font-bold tabular-nums text-[var(--color-accent)]">
+                      {batImpact}
+                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -383,16 +395,24 @@ export default function LeaderboardPage() {
                   <th className="px-4 py-3 text-right">R</th>
                   <th className="px-4 py-3 text-right">W</th>
                   <th className="px-4 py-3 text-right">Econ</th>
+                  <th className="px-4 py-3 text-right">Impact</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]">
-                {bowlingRows.map((row, idx) => (
+                {bowlingRows.map((row, idx) => {
+                  const bowlImpact = Math.round(row.wickets * 25 + Math.max(0, 9 - row.economy) * 3);
+                  return (
                   <tr key={row.name} className="hover:bg-[var(--color-surface-elevated)]">
                     <td className="px-4 py-3 font-extrabold tabular-nums text-[var(--color-info-text)]">
                       {idx + 1}
                     </td>
                     <td className="px-4 py-3 font-semibold text-[var(--color-text-primary)]">
-                      {row.name}
+                      <span>{row.name}</span>
+                      {idx === 0 && (
+                        <span className="ml-2 inline-flex items-center rounded-full bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-600 dark:text-purple-400">
+                          Purple Cap
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-block rounded bg-[var(--color-surface-elevated)] px-2 py-0.5 text-xs font-bold text-[var(--color-text-secondary)]">
@@ -411,8 +431,12 @@ export default function LeaderboardPage() {
                     <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
                       {row.economy.toFixed(2)}
                     </td>
+                    <td className="px-4 py-3 text-right font-bold tabular-nums text-[var(--color-info-text)]">
+                      {bowlImpact}
+                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}

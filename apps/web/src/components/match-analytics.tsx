@@ -72,8 +72,83 @@ export function MatchAnalytics({ inningsList, activeInnings }: MatchAnalyticsPro
     ? dist.dots + dist.onesToThrees + dist.fours + dist.sixes + dist.extrasBalls
     : 0;
 
+  // Deterministic live chase win probability when 2nd innings is active
+  const chaseWinProb = (() => {
+    if (!inn1 || !inn2 || inn1.score.runs <= 0) return null;
+    const target = inn1.score.runs + 1;
+    const scored = inn2.score.runs;
+    const wicketsDown = inn2.score.wickets;
+    const wicketsLeft = Math.max(0, 10 - wicketsDown);
+    const [ovPart, ballPart] = String(inn2.score.overs).split('.');
+    const ballsBowled = (Number(ovPart) || 0) * 6 + (Number(ballPart) || 0);
+    const totalBalls = Math.max(ballsBowled, maxOvers * 6);
+    const ballsRemaining = Math.max(0, totalBalls - ballsBowled);
+
+    let chaserPct = 50;
+    if (scored >= target) {
+      chaserPct = 100;
+    } else if (wicketsLeft === 0 || ballsRemaining === 0) {
+      chaserPct = 0;
+    } else {
+      const runsNeeded = target - scored;
+      const rrr = (runsNeeded / ballsRemaining) * 6;
+      const crr = inn2.score.runRate || (ballsBowled > 0 ? (scored / ballsBowled) * 6 : 8);
+      const rateEdge = (crr - rrr) * 6.5;
+      const wicketEdge = (wicketsLeft - 5) * 4.5;
+      const raw = 50 + rateEdge + wicketEdge;
+      chaserPct = Math.max(3, Math.min(97, Math.round(raw)));
+    }
+    return {
+      chaserTeam: inn2.battingTeam.shortName,
+      chaserColor: inn2.battingTeam.color || '#0F5E6E',
+      defenderTeam: inn1.battingTeam.shortName,
+      defenderColor: inn1.battingTeam.color || '#8B1E24',
+      chaserPct,
+      defenderPct: 100 - chaserPct,
+      target,
+      runsNeeded: Math.max(0, target - scored),
+      ballsRemaining,
+    };
+  })();
+
   return (
     <div className="mt-4 space-y-5">
+      {/* Live Chase Win Probability */}
+      {chaseWinProb && (
+        <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <h3 className="font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
+              Live Win Probability
+            </h3>
+            <span className="text-[11px] tabular-nums text-[var(--color-text-secondary)]">
+              Target {chaseWinProb.target} · Need {chaseWinProb.runsNeeded} off {chaseWinProb.ballsRemaining}b
+            </span>
+          </div>
+          <div className="mt-2.5 flex items-center justify-between text-xs font-extrabold tabular-nums">
+            <span style={{ color: chaseWinProb.chaserColor }}>
+              {chaseWinProb.chaserTeam} {chaseWinProb.chaserPct}%
+            </span>
+            <span style={{ color: chaseWinProb.defenderColor }}>
+              {chaseWinProb.defenderTeam} {chaseWinProb.defenderPct}%
+            </span>
+          </div>
+          <div
+            className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-surface)]"
+            role="img"
+            aria-label={`Win probability: ${chaseWinProb.chaserTeam} ${chaseWinProb.chaserPct} percent, ${chaseWinProb.defenderTeam} ${chaseWinProb.defenderPct} percent`}
+          >
+            <div
+              className="h-full transition-all duration-500"
+              style={{ width: `${chaseWinProb.chaserPct}%`, backgroundColor: chaseWinProb.chaserColor }}
+            />
+            <div
+              className="h-full transition-all duration-500"
+              style={{ width: `${chaseWinProb.defenderPct}%`, backgroundColor: chaseWinProb.defenderColor }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Phase Breakdown */}
       <div>
         <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">

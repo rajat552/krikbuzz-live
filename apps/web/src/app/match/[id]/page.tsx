@@ -15,9 +15,13 @@ import {
   Activity,
   AlertCircle,
   ArrowDownUp,
+  ArrowUp,
   Bell,
   BellOff,
+  Bookmark,
+  Check,
   CheckCircle2,
+  Copy,
   Lock,
   MessageSquare,
   Mic,
@@ -89,8 +93,12 @@ export default function MatchCentrePage() {
   const [lastEventAt, setLastEventAt] = useState<number | null>(null);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [copyScoreStatus, setCopyScoreStatus] = useState<string | null>(null);
+  const [compactFeed, setCompactFeed] = useState(false);
+  const [isBookmarked, setIsBookmarked] = useState(false);
   const [showStickyScore, setShowStickyScore] = useState(false);
   const scoreboardRef = useRef<HTMLElement | null>(null);
+  const feedListRef = useRef<HTMLUListElement | null>(null);
   const [cachedOfflineScore, setCachedOfflineScore] = useState<{
     name: string;
     score: ScoreProjection;
@@ -118,6 +126,11 @@ export default function MatchCentrePage() {
       const raw = localStorage.getItem(`krikbuzz_offline_score_${matchId}`);
       if (raw) {
         setCachedOfflineScore(JSON.parse(raw));
+      }
+      const watchRaw = localStorage.getItem('krikbuzz_watchlist');
+      if (watchRaw) {
+        const list = JSON.parse(watchRaw) as string[];
+        setIsBookmarked(Array.isArray(list) && list.includes(matchId));
       }
     } catch {
       // Ignore storage errors
@@ -847,6 +860,36 @@ export default function MatchCentrePage() {
     setTimeout(() => setShareStatus(null), 2500);
   };
 
+  const handleCopyScore = async () => {
+    const scoreText = `${match.name}: ${match.battingTeam?.shortName ?? ''} ${score.runs}/${score.wickets} (${score.overs} ov, CRR ${score.runRate.toFixed(2)})`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(scoreText);
+        setCopyScoreStatus('Copied');
+      }
+    } catch {
+      setCopyScoreStatus(null);
+    }
+    setTimeout(() => setCopyScoreStatus(null), 2000);
+  };
+
+  const handleToggleBookmark = () => {
+    setIsBookmarked((prev) => {
+      const next = !prev;
+      try {
+        const raw = localStorage.getItem('krikbuzz_watchlist');
+        const list: string[] = raw ? JSON.parse(raw) : [];
+        const updated = next
+          ? Array.from(new Set([...list, matchId]))
+          : list.filter((id) => id !== matchId);
+        localStorage.setItem('krikbuzz_watchlist', JSON.stringify(updated));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="space-y-4">
       {/* Offline / Stale Network Banner */}
@@ -962,6 +1005,33 @@ export default function MatchCentrePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyScore}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition"
+            >
+              {copyScoreStatus ? (
+                <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{copyScoreStatus ?? 'Copy Score'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleBookmark}
+              aria-pressed={isBookmarked}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                isBookmarked
+                  ? 'border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] text-[var(--color-primary-text)]'
+                  : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isBookmarked ? 'Following' : 'Follow'}</span>
+            </button>
+
             <button
               type="button"
               onClick={handleShareSummary}
@@ -1743,21 +1813,41 @@ export default function MatchCentrePage() {
                       ))}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setBallSort((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
-                      className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-                    >
-                      <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
-                      <span>{ballSort === 'desc' ? 'Newest First' : 'Oldest First'}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCompactFeed((prev) => !prev)}
+                        aria-pressed={compactFeed}
+                        className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                      >
+                        <span>{compactFeed ? 'Expanded' : 'Compact'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => feedListRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                        className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                      >
+                        <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                        <span>Latest</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setBallSort((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                        className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                      >
+                        <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
+                        <span>{ballSort === 'desc' ? 'Newest First' : 'Oldest First'}</span>
+                      </button>
+                    </div>
                   </div>
                   {filteredBalls.length === 0 ? (
                     <div className="py-10 text-center text-xs text-[var(--color-text-muted)]">
                       No deliveries match the selected filter in the last {balls.length} balls.
                     </div>
                   ) : (
-                    <ul className="mt-3 divide-y divide-[var(--color-border)] max-h-[700px] overflow-y-auto pr-1">
+                    <ul ref={feedListRef} className="mt-3 divide-y divide-[var(--color-border)] max-h-[700px] overflow-y-auto pr-1">
                       {filteredBalls.map((b, idx) => {
                   const comm = commentaries[b.seq];
                   const overBallLabel = b.legalBallNo
@@ -1775,7 +1865,7 @@ export default function MatchCentrePage() {
                   );
 
                   return (
-                    <li key={b.seq} className="py-3.5">
+                    <li key={b.seq} className={compactFeed ? 'py-2' : 'py-3.5'}>
                       {showOverBanner && overSummaryRow && (
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-[11px]">
                           <span className="font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
