@@ -46,14 +46,14 @@ export default function MatchesAndCyclesPage() {
       <section aria-labelledby="live-now-heading" className="space-y-2.5">
         <h2
           id="live-now-heading"
-          className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]"
+          className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]"
         >
           Live Now
         </h2>
         {matchesQuery.isLoading ? (
           <div className="h-28 animate-pulse rounded-md bg-[var(--color-surface)] border border-[var(--color-border)]" />
         ) : matchesQuery.isError ? (
-          <div role="alert" className="rounded-md border border-red-300 bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]">
+          <div role="alert" className="rounded-md border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]">
             Failed to load live match status.
           </div>
         ) : (
@@ -80,7 +80,7 @@ export default function MatchesAndCyclesPage() {
                     ({m.score.overs} ov)
                   </div>
                 </div>
-                <ArrowRight className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
+                <ArrowRight className="h-5 w-5 text-[var(--color-primary-text)]" aria-hidden="true" />
               </Link>
             ))}
           </div>
@@ -110,7 +110,7 @@ export default function MatchesAndCyclesPage() {
                     {c.status === 'live' ? (
                       <Radio className="h-4 w-4 text-[var(--color-danger)] animate-pulse" aria-hidden="true" />
                     ) : (
-                      <CheckCircle2 className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+                      <CheckCircle2 className="h-4 w-4 text-[var(--color-primary-text)]" aria-hidden="true" />
                     )}
                     <div>
                       <div className="font-bold text-[var(--color-text-primary)]">Cycle #{c.cycle}</div>
@@ -124,7 +124,7 @@ export default function MatchesAndCyclesPage() {
                     <span
                       className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
                         c.status === 'live'
-                          ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                          ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary-text)]'
                           : 'bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)]'
                       }`}
                     >
