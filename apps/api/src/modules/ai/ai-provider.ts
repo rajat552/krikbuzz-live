@@ -23,10 +23,15 @@ const QuestionIntentSchema = z.object({
   intent: z.enum([
     'current_score',
     'top_scorer',
+    'top_bowler',
     'batter_stats',
     'bowler_stats',
     'total_wickets',
     'over_runs',
+    'partnership',
+    'extras_boundaries',
+    'recent_over',
+    'chase_status',
     'unsupported',
   ]),
   playerName: z.string().optional(),
@@ -92,6 +97,31 @@ function classifyQuestionDeterministic(
   const overMatch = q.match(/\bover\s*(\d+)\b/);
   if (overMatch && /\b(run|runs|score|conceded|many)\b/.test(q)) {
     return { intent: 'over_runs', overNo: Number(overMatch[1]) };
+  }
+
+  // Last / recent over query
+  if (/\b(last\s+over|recent\s+over|previous\s+over|latest\s+over)\b/.test(q)) {
+    return { intent: 'recent_over' };
+  }
+
+  // Required run rate / chase equation / target
+  if (/\b(required\s+run\s*rate|rrr|runs\s+needed|how\s+many\s+needed|need\s+to\s+win|target|chase)\b/.test(q)) {
+    return { intent: 'chase_status' };
+  }
+
+  // Current partnership
+  if (/\b(partnership|stand|opening\s+stand)\b/.test(q)) {
+    return { intent: 'partnership' };
+  }
+
+  // Extras & boundaries tally
+  if (/\b(extras|wides|no[\s-]?balls|byes|leg[\s-]?byes|fours|sixes|boundaries)\b/.test(q)) {
+    return { intent: 'extras_boundaries' };
+  }
+
+  // Top bowler / leading wicket taker
+  if (/\b(top\s+bowler|best\s+bowler|leading\s+wicket|most\s+wickets|top\s+wicket)\b/.test(q)) {
+    return { intent: 'top_bowler' };
   }
 
   // Top scorer
@@ -165,9 +195,10 @@ class LocalAIProvider implements AIProvider {
   }
 }
 
+let openaiQuotaCooldownUntil = 0;
+
 class OpenAICompatibleProvider implements AIProvider {
   private readonly baseUrl: string;
-  private quotaCooldownUntil = 0;
 
   constructor() {
     this.baseUrl = (env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
@@ -182,7 +213,7 @@ class OpenAICompatibleProvider implements AIProvider {
     if (!env.AI_API_KEY) {
       throw new ServiceUnavailableError('AI_API_KEY is not configured.', 'AI_UNAVAILABLE');
     }
-    if (Date.now() < this.quotaCooldownUntil) {
+    if (Date.now() < openaiQuotaCooldownUntil) {
       throw new Error('AI provider HTTP 429 (cooldown)');
     }
 
@@ -207,7 +238,7 @@ class OpenAICompatibleProvider implements AIProvider {
       })) as { choices?: Array<{ message?: { content?: string } }> };
     } catch (err) {
       if (err instanceof Error && err.message.includes('HTTP 429')) {
-        this.quotaCooldownUntil = Date.now() + 60_000;
+        openaiQuotaCooldownUntil = Date.now() + 60_000;
       }
       throw err;
     }
@@ -221,14 +252,28 @@ class OpenAICompatibleProvider implements AIProvider {
   }
 
   async generateCommentary(input: CommentaryInput): Promise<CommentaryResult> {
+    // Fast-fail to deterministic fallback while quota cooldown is active so live feed commentary never stalls
+    if (!env.AI_API_KEY || Date.now() < openaiQuotaCooldownUntil) {
+      return { text: buildDeterministicCommentary(input), source: 'fallback' };
+    }
+
     const systemPrompt =
       'You are a factual cricket ball-by-ball commentator. Return JSON {"text":"..."} with one short line using ONLY the supplied player names, runs, extras, and wicket facts. Never invent shot placement, emotion, records, or numbers.';
-    const result = await this.chatJson(
-      env.AI_COMMENTARY_MODEL,
-      systemPrompt,
-      JSON.stringify(input),
-      CommentaryOutputSchema
-    );
+    let result: z.infer<typeof CommentaryOutputSchema>;
+    try {
+      result = await this.chatJson(
+        env.AI_COMMENTARY_MODEL,
+        systemPrompt,
+        JSON.stringify(input),
+        CommentaryOutputSchema
+      );
+    } catch (err) {
+      // On 429 quota exhaustion, return grounded fallback immediately instead of blocking outbox retries
+      if (err instanceof Error && err.message.includes('HTTP 429')) {
+        return { text: buildDeterministicCommentary(input), source: 'fallback' };
+      }
+      throw err;
+    }
 
     // Grounding check: ensure player names and numbers aren't hallucinated
     const allowedNames = [input.striker, input.nonStriker, input.bowler, input.dismissedBatter]
@@ -306,7 +351,7 @@ class OpenAICompatibleProvider implements AIProvider {
 
   async classifyQuestion(question: string, knownPlayers: string[]): Promise<QuestionIntentResult> {
     try {
-      const systemPrompt = `Map the user's cricket match question to JSON {"intent": "current_score"|"top_scorer"|"batter_stats"|"bowler_stats"|"total_wickets"|"over_runs"|"unsupported", "playerName"?: string, "overNo"?: number, "inningsNo"?: number}. Known players: ${knownPlayers.join(', ')}. If the question asks for anything not in those intents or asks to invent stats, return {"intent":"unsupported"}.`;
+      const systemPrompt = `Map the user's cricket match question to JSON {"intent": "current_score"|"top_scorer"|"top_bowler"|"batter_stats"|"bowler_stats"|"total_wickets"|"over_runs"|"partnership"|"extras_boundaries"|"recent_over"|"chase_status"|"unsupported", "playerName"?: string, "overNo"?: number, "inningsNo"?: number}. Known players: ${knownPlayers.join(', ')}. If the question asks for anything not in those intents or asks to invent stats, return {"intent":"unsupported"}.`;
       return await this.chatJson(
         env.AI_QA_MODEL,
         systemPrompt,
