@@ -203,10 +203,22 @@ export interface InningsScorecardDto {
   bowling: Array<{
     name: string;
     overs: string;
+    maidens: number;
     runsConceded: number;
     wickets: number;
+    dots: number;
     economy: number;
   }>;
+  yetToBat?: Array<{ name: string; roleLabel: string; batOrder: number }>;
+  battingSquad?: Array<{ name: string; roleLabel: string; batOrder: number }>;
+  bowlingSquad?: Array<{ name: string; roleLabel: string; batOrder: number }>;
+  scoringDistribution?: {
+    dots: number;
+    onesToThrees: number;
+    fours: number;
+    sixes: number;
+    extrasBalls: number;
+  };
   fallOfWickets: Array<{
     wicketNo: number;
     scoreRuns: number;
@@ -296,6 +308,11 @@ export const apiClient = {
       cycle: number;
       innings: number;
       windows: PredictionWindowDto[];
+      recentSettled?: Array<{
+        over: number;
+        actualRuns: number;
+        actualBucket: PredictionBucket | null;
+      }>;
       myPredictions: MyPredictionDto[];
     }>(
       token ? `/api/matches/${id}/predictions/mine` : `/api/matches/${id}/predictions/state`,
