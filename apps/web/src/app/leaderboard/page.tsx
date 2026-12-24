@@ -5,11 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ArrowRight, Award, Flame, RefreshCw, Target, Trophy } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import { useAuth } from '@/lib/auth-context';
 
 type StatsScope = 'cycle' | 'overall';
 type StatsTab = 'batting' | 'bowling' | 'predictions';
 
 export default function LeaderboardPage() {
+  const { user } = useAuth();
   const [scope, setScope] = useState<StatsScope>('cycle');
   const [activeTab, setActiveTab] = useState<StatsTab>('batting');
 
@@ -453,22 +455,37 @@ export default function LeaderboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]">
-                {predictionRows.map((row) => (
-                  <tr key={row.userId} className="hover:bg-[var(--color-surface-elevated)]">
-                    <td className="px-5 py-3.5 font-extrabold tabular-nums text-[var(--color-primary)]">
-                      #{row.rank}
-                    </td>
-                    <td className="px-5 py-3.5 font-semibold text-[var(--color-text-primary)]">
-                      {row.name}
-                    </td>
-                    <td className="px-5 py-3.5 text-right tabular-nums text-[var(--color-text-secondary)]">
-                      {row.exactCount ?? 0}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
-                      {row.points}
-                    </td>
-                  </tr>
-                ))}
+                {predictionRows.map((row) => {
+                  const isMe = user?.id === row.userId;
+                  return (
+                    <tr
+                      key={row.userId}
+                      className={
+                        isMe
+                          ? 'bg-[var(--color-primary-soft)] font-semibold'
+                          : 'hover:bg-[var(--color-surface-elevated)]'
+                      }
+                    >
+                      <td className="px-5 py-3.5 font-extrabold tabular-nums text-[var(--color-primary)]">
+                        #{row.rank}
+                      </td>
+                      <td className="px-5 py-3.5 font-semibold text-[var(--color-text-primary)]">
+                        <span>{row.name}</span>
+                        {isMe && (
+                          <span className="ml-2 rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                            You
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-right tabular-nums text-[var(--color-text-secondary)]">
+                        {row.exactCount ?? 0}
+                      </td>
+                      <td className="px-5 py-3.5 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
+                        {row.points}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
