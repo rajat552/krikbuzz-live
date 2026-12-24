@@ -6,6 +6,7 @@ import { createApp } from '../app.js';
 import { env } from '../config/env.js';
 import { prisma } from '../db/client.js';
 import { seedDatabase } from '../db/seed.js';
+import { getAIProvider } from '../modules/ai/ai-provider.js';
 import { commentaryWorker } from '../modules/outbox/commentary-worker.js';
 import { settlePredictionWindowInTx } from '../modules/predictions/predictions.service.js';
 import { realtimeHub } from '../modules/realtime/hub.js';
@@ -212,6 +213,7 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
   it('PRED-001..008: Concurrent duplicate prevention, invalid bucket, and idempotent settlement', async () => {
     const stateRes = await request(baseUrl).get('/api/matches/demo/predictions/state');
     expect(stateRes.status).toBe(200);
+    expect(Array.isArray(stateRes.body.recentSettled)).toBe(true);
     const openWin = stateRes.body.windows.find((w: { status: string }) => w.status === 'open');
     expect(openWin).toBeDefined();
 
@@ -315,6 +317,41 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(playerAsk.status).toBe(200);
     expect(playerAsk.body.answer).toContain('Sharma');
 
+    const topBowlerAsk = await request(baseUrl)
+      .post('/api/matches/demo/ask')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ question: 'Who is the leading wicket taker?' });
+    expect(topBowlerAsk.status).toBe(200);
+    expect(topBowlerAsk.body.answer.toLowerCase()).toMatch(/bowler|deliveries/);
+
+    const partnershipAsk = await request(baseUrl)
+      .post('/api/matches/demo/ask')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ question: 'What is the current partnership?' });
+    expect(partnershipAsk.status).toBe(200);
+    expect(partnershipAsk.body.answer.toLowerCase()).toMatch(/partnership|completed|deliveries/);
+
+    const extrasAsk = await request(baseUrl)
+      .post('/api/matches/demo/ask')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ question: 'How many extras and fours have been hit?' });
+    expect(extrasAsk.status).toBe(200);
+    expect(extrasAsk.body.answer.toLowerCase()).toContain('extras');
+
+    const recentOverAsk = await request(baseUrl)
+      .post('/api/matches/demo/ask')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ question: 'What happened in the last over?' });
+    expect(recentOverAsk.status).toBe(200);
+    expect(recentOverAsk.body.answer.toLowerCase()).toMatch(/over|bowled/);
+
+    const chaseAsk = await request(baseUrl)
+      .post('/api/matches/demo/ask')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ question: 'What is the required run rate and target?' });
+    expect(chaseAsk.status).toBe(200);
+    expect(chaseAsk.body.answer.toLowerCase()).toMatch(/target|chasing|batting first/);
+
     const unsupported = await request(baseUrl)
       .post('/api/matches/demo/ask')
       .set('Authorization', `Bearer ${fanToken}`)
@@ -343,6 +380,11 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(Array.isArray(commRes.body.commentaries)).toBe(true);
     expect(commRes.body.commentaries.length).toBeGreaterThanOrEqual(1);
     expect(commRes.body.commentaries[0].text.length).toBeGreaterThan(0);
+    expect(
+      commRes.body.commentaries.every(
+        (item: { ballSeq: number }) => item.ballSeq <= Number(latestMatch.lastSeq)
+      )
+    ).toBe(true);
 
     const summaryRes = await request(baseUrl).get('/api/matches/demo/summary');
     expect(summaryRes.status).toBe(200);
@@ -353,7 +395,7 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     expect(Array.isArray(cyclesRes.body.cycles)).toBe(true);
     expect(cyclesRes.body.cycles.length).toBeGreaterThanOrEqual(1);
 
-    // Verify retry-budget exhaustion stores deterministic fallback commentary
+    // Verify retry-budget exhaustion stores deterministic fallback commentary (and clean up synthetic row)
     const latestBall = await prisma.ball.findFirstOrThrow({
       where: { matchId: 'demo' },
       orderBy: { seq: 'desc' },
@@ -390,18 +432,34 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
       },
     });
 
-    (env as { AI_PROVIDER: string }).AI_PROVIDER = 'disabled';
-    await commentaryWorker.processPending();
-    const updated = await prisma.outboxEvent.findUnique({ where: { id: evt.id } });
-    const delivered = updated?.status === 'delivered';
-    (env as { AI_PROVIDER: string }).AI_PROVIDER = 'local';
+    try {
+      (env as { AI_PROVIDER: string }).AI_PROVIDER = 'disabled';
+      await commentaryWorker.processPending();
+      const updated = await prisma.outboxEvent.findUnique({ where: { id: evt.id } });
+      const delivered = updated?.status === 'delivered';
 
-    expect(delivered).toBe(true);
-    const savedFallback = await prisma.commentary.findUnique({
-      where: { matchId_ballSeq: { matchId: 'demo', ballSeq: fallbackSeq } },
-    });
-    expect(savedFallback?.source).toBe('fallback');
-    expect(savedFallback?.status).toBe('ready');
+      expect(delivered).toBe(true);
+      const savedFallback = await prisma.commentary.findUnique({
+        where: { matchId_ballSeq: { matchId: 'demo', ballSeq: fallbackSeq } },
+      });
+      expect(savedFallback?.source).toBe('fallback');
+      expect(savedFallback?.status).toBe('ready');
+
+      // Ensure /commentaries never exposes synthetic future ballSeq > match.lastSeq
+      const commBounded = await request(baseUrl).get('/api/matches/demo/commentaries');
+      expect(commBounded.status).toBe(200);
+      expect(
+        commBounded.body.commentaries.some(
+          (item: { ballSeq: number }) => item.ballSeq === Number(fallbackSeq)
+        )
+      ).toBe(false);
+    } finally {
+      (env as { AI_PROVIDER: string }).AI_PROVIDER = 'local';
+      await prisma.commentary.deleteMany({
+        where: { matchId: 'demo', ballSeq: fallbackSeq },
+      });
+      await prisma.outboxEvent.deleteMany({ where: { id: evt.id } });
+    }
   }, 40_000);
 
   it('STATS-001: Player stats and overall leaderboard endpoints return grounded batting/bowling and fan standings', async () => {
@@ -429,6 +487,16 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
     const inn = scRes.body.innings[0];
     expect(Array.isArray(inn.batting)).toBe(true);
     expect(Array.isArray(inn.bowling)).toBe(true);
+    if (inn.bowling.length > 0) {
+      expect(typeof inn.bowling[0].maidens).toBe('number');
+      expect(typeof inn.bowling[0].dots).toBe('number');
+    }
+    expect(Array.isArray(inn.yetToBat)).toBe(true);
+    expect(Array.isArray(inn.battingSquad)).toBe(true);
+    expect(inn.battingSquad.length).toBe(11);
+    expect(Array.isArray(inn.bowlingSquad)).toBe(true);
+    expect(inn.bowlingSquad.length).toBe(11);
+    expect(typeof inn.scoringDistribution.dots).toBe('number');
     expect(typeof inn.extrasBreakdown.total).toBe('number');
     expect(Array.isArray(inn.fallOfWickets)).toBe(true);
     expect(Array.isArray(inn.partnerships)).toBe(true);
@@ -441,5 +509,61 @@ describe('Krikbuzz Live API & Realtime Contract Tests', () => {
       expect(typeof p0.batter2Name).toBe('string');
     }
     expect(Array.isArray(inn.overSummaries)).toBe(true);
+  });
+
+  it('M6-429-COOLDOWN: OpenAI-compatible provider fast-falls-back to deterministic commentary during 429 cooldown', async () => {
+    const prevProvider = env.AI_PROVIDER;
+    const prevKey = env.AI_API_KEY;
+    const originalFetch = globalThis.fetch;
+    let fetchCalls = 0;
+
+    (env as { AI_PROVIDER: string }).AI_PROVIDER = 'openai';
+    (env as { AI_API_KEY: string }).AI_API_KEY = 'test-key-not-secret';
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response(JSON.stringify({ error: 'rate limited' }), { status: 429 });
+    }) as typeof fetch;
+
+    try {
+      const sampleBall = {
+        matchId: 'demo',
+        ballSeq: 999999,
+        over: 1,
+        legalBallNo: 1,
+        deliveryAttemptNo: 1,
+        striker: 'R. Sharma',
+        nonStriker: 'I. Kishan',
+        bowler: 'M. Siraj',
+        batterRuns: 4,
+        wideRuns: 0,
+        noballRuns: 0,
+        byeRuns: 0,
+        legbyeRuns: 0,
+        totalRuns: 4,
+        isLegal: true,
+        isWicket: false,
+        wicketType: null,
+        dismissedBatter: null,
+        scoreRuns: 4,
+        scoreWickets: 0,
+        oversDisplay: '0.1',
+      };
+
+      const p1 = getAIProvider();
+      const r1 = await p1.generateCommentary(sampleBall);
+      expect(r1.source).toBe('fallback');
+      expect(r1.text).toContain('FOUR!');
+      expect(fetchCalls).toBe(1);
+
+      // Second call across a fresh provider instance must short-circuit via module-level cooldown (0 fetch calls)
+      const p2 = getAIProvider();
+      const r2 = await p2.generateCommentary(sampleBall);
+      expect(r2.source).toBe('fallback');
+      expect(fetchCalls).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      (env as { AI_PROVIDER: string }).AI_PROVIDER = prevProvider;
+      (env as { AI_API_KEY: string }).AI_API_KEY = prevKey;
+    }
   });
 });
