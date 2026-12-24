@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertCircle,
+  ArrowDownUp,
   Bell,
   BellOff,
   CheckCircle2,
@@ -23,8 +24,10 @@ import {
   MicOff,
   RefreshCw,
   Send,
+  Share2,
   Sparkles,
   Trophy,
+  Users,
   Volume2,
   VolumeX,
   Wifi,
@@ -77,9 +80,17 @@ export default function MatchCentrePage() {
   const [activeTab, setActiveTab] = useState<MobileTab>('feed');
   const [feedView, setFeedView] = useState<FeedView>('balls');
   const [ballFilter, setBallFilter] = useState<BallFilter>('all');
+  const [ballSort, setBallSort] = useState<'desc' | 'asc'>('desc');
   const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
   const [wicketToast, setWicketToast] = useState<string | null>(null);
   const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(false);
+  const [alertNotice, setAlertNotice] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
+  const [lastEventAt, setLastEventAt] = useState<number | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [showStickyScore, setShowStickyScore] = useState(false);
+  const scoreboardRef = useRef<HTMLElement | null>(null);
   const [cachedOfflineScore, setCachedOfflineScore] = useState<{
     name: string;
     score: ScoreProjection;
@@ -101,6 +112,8 @@ export default function MatchCentrePage() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
+    setIsOffline(typeof navigator !== 'undefined' ? !navigator.onLine : false);
+    const tickTimer = setInterval(() => setNowTick(Date.now()), 5000);
     try {
       const raw = localStorage.getItem(`krikbuzz_offline_score_${matchId}`);
       if (raw) {
@@ -109,6 +122,9 @@ export default function MatchCentrePage() {
     } catch {
       // Ignore storage errors
     }
+    return () => {
+      clearInterval(tickTimer);
+    };
   }, [matchId]);
 
   // Sync mobile tab with URL hash (#predict, #chat, #ask)
@@ -149,6 +165,7 @@ export default function MatchCentrePage() {
   const commentaryQuery = useQuery({
     queryKey: ['commentaries', matchId],
     queryFn: () => apiClient.getCommentaries(matchId),
+    refetchInterval: 6000,
   });
 
   const summaryQuery = useQuery({
@@ -249,6 +266,7 @@ export default function MatchCentrePage() {
         setLiveScore(latest.score);
         setLiveCycle(latest.cycle);
         setLiveInnings(latest.innings);
+        setLastEventAt(Date.now());
         if (isLiveEvent && latest.isWicket) {
           notifyWicket(latest);
         }
@@ -292,6 +310,39 @@ export default function MatchCentrePage() {
 
   const initialMatchLastSeq = matchQuery.data?.match?.lastSeq;
 
+  // Network online/offline sync & mobile sticky score visibility observer
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOffline(false);
+      void fillGapFromRest(lastSeqRef.current);
+      void matchQuery.refetch();
+      void scorecardQuery.refetch();
+    };
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [fillGapFromRest, matchQuery.refetch, scorecardQuery.refetch]);
+
+  useEffect(() => {
+    const el = scoreboardRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setShowStickyScore(!entry.isIntersecting);
+        }
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [matchQuery.data?.match?.id]);
+
   // Hydrate latest balls & open Raw WebSocket after match snapshot resolves (prevents seq=1 flash & StrictMode WS warning)
   useEffect(() => {
     if (initialMatchLastSeq === undefined) return;
@@ -328,6 +379,8 @@ export default function MatchCentrePage() {
         }
         attempt = 0;
         setConnStatus('live');
+        setLastEventAt((prev) => prev ?? Date.now());
+        void commentaryQuery.refetch();
       };
 
       ws.onmessage = (event) => {
@@ -425,12 +478,26 @@ export default function MatchCentrePage() {
   }, [matchId, initialMatchLastSeq !== undefined, applyOrderedBalls, fillGapFromRest]);
 
   const handleToggleWicketAlerts = async () => {
+    setAlertNotice(null);
     if (wicketAlertsEnabled) {
       setWicketAlertsEnabled(false);
       return;
     }
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      await Notification.requestPermission().catch(() => {});
+    if (typeof Notification === 'undefined') {
+      setAlertNotice('In-page wicket toast banners are enabled (system Notification API unavailable).');
+      setWicketAlertsEnabled(true);
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      setAlertNotice('Browser notifications are blocked; showing in-page wicket alerts instead.');
+      setWicketAlertsEnabled(true);
+      return;
+    }
+    if (Notification.permission === 'default') {
+      const perm = await Notification.requestPermission().catch(() => 'denied');
+      if (perm === 'denied') {
+        setAlertNotice('Permission declined; using in-page wicket banners.');
+      }
     }
     setWicketAlertsEnabled(true);
   };
@@ -513,6 +580,7 @@ export default function MatchCentrePage() {
   // Ask the Match + Voice Ask + Read Aloud state
   const [askInput, setAskInput] = useState('');
   const [askAnswer, setAskAnswer] = useState<string | null>(null);
+  const [askHistory, setAskHistory] = useState<Array<{ q: string; a: string }>>([]);
   const [askError, setAskError] = useState<string | null>(null);
   const [askLoading, setAskLoading] = useState(false);
   const [listening, setListening] = useState(false);
@@ -539,6 +607,7 @@ export default function MatchCentrePage() {
     try {
       const res = await apiClient.askMatch(matchId, { question: q }, token);
       setAskAnswer(res.answer);
+      setAskHistory((prev) => [{ q, a: res.answer }, ...prev].slice(0, 4));
     } catch (err) {
       setAskError(err instanceof ApiError ? err.message : 'Unable to ask question.');
     } finally {
@@ -631,8 +700,35 @@ export default function MatchCentrePage() {
   if (matchQuery.isLoading) {
     return (
       <div className="space-y-4">
-        <div className="h-36 animate-pulse rounded-md border border-[var(--color-border)] bg-white" />
-        <div className="h-96 animate-pulse rounded-md border border-[var(--color-border)] bg-white" />
+        {cachedOfflineScore && (
+          <div className="flex flex-wrap items-center gap-4 rounded-md border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] p-4 text-[var(--color-text-primary)]">
+            <img
+              src="/krikbuzz-offline.svg"
+              alt=""
+              width={48}
+              height={48}
+              className="h-12 w-12 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-warning)]">
+                CACHED SNAPSHOT · RESYNCING WITH LIVE SERVER...
+              </div>
+              <div className="mt-0.5 text-sm font-extrabold">
+                {cachedOfflineScore.name}: {cachedOfflineScore.score.runs}/{cachedOfflineScore.score.wickets} ({cachedOfflineScore.score.overs} ov)
+              </div>
+              <div className="text-[11px] text-[var(--color-text-secondary)]">
+                Last synced {new Date(cachedOfflineScore.savedAt).toLocaleTimeString()} · Free-tier cold start may take ~30s
+              </div>
+            </div>
+          </div>
+        )}
+        <div className="rounded-md border border-[var(--color-border)] bg-white p-5">
+          <p className="text-xs font-semibold text-[var(--color-text-secondary)]">
+            Connecting to live match stream...
+          </p>
+          <div className="mt-3 h-24 animate-pulse rounded bg-[var(--color-surface-elevated)]" />
+        </div>
+        <div className="h-80 animate-pulse rounded-md border border-[var(--color-border)] bg-white" />
       </div>
     );
   }
@@ -683,13 +779,22 @@ export default function MatchCentrePage() {
     return (
       <div className="space-y-4">
         {cachedOfflineScore && (
-          <div className="rounded-md border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] p-5 text-[var(--color-text-primary)]">
-            <div className="text-xs font-bold uppercase tracking-wider text-[var(--color-warning)]">
-              OFFLINE / STALE CACHED SCORECARD · Saved {new Date(cachedOfflineScore.savedAt).toLocaleTimeString()}
-            </div>
-            <h1 className="mt-1 text-xl font-extrabold">{cachedOfflineScore.name}</h1>
-            <div className="mt-2 text-3xl font-extrabold tabular-nums">
-              {cachedOfflineScore.score.runs}/{cachedOfflineScore.score.wickets} ({cachedOfflineScore.score.overs} ov)
+          <div className="flex flex-wrap items-center gap-4 rounded-md border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] p-5 text-[var(--color-text-primary)]">
+            <img
+              src="/krikbuzz-offline.svg"
+              alt=""
+              width={64}
+              height={64}
+              className="h-16 w-16 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold uppercase tracking-wider text-[var(--color-warning)]">
+                OFFLINE / STALE CACHED SCORECARD · Saved {new Date(cachedOfflineScore.savedAt).toLocaleTimeString()}
+              </div>
+              <h1 className="mt-1 text-xl font-extrabold">{cachedOfflineScore.name}</h1>
+              <div className="mt-2 text-3xl font-extrabold tabular-nums">
+                {cachedOfflineScore.score.runs}/{cachedOfflineScore.score.wickets} ({cachedOfflineScore.score.overs} ov)
+              </div>
             </div>
           </div>
         )}
@@ -723,8 +828,82 @@ export default function MatchCentrePage() {
     .slice()
     .reverse();
 
+  const ageSeconds = lastEventAt ? Math.max(0, Math.floor((nowTick - lastEventAt) / 1000)) : null;
+
+  const handleShareSummary = async () => {
+    const summaryText = `${match.name} (Cycle ${cycle}, Inn ${innings}): ${match.battingTeam?.shortName ?? ''} ${score.runs}/${score.wickets} (${score.overs} ov, CRR ${score.runRate.toFixed(2)}) — live on Krikbuzz Live`;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: match.name, text: summaryText, url: window.location.href });
+        setShareStatus('Shared');
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(summaryText);
+        setShareStatus('Copied!');
+      } else {
+        setShareStatus('Ready');
+      }
+    } catch {
+      setShareStatus(null);
+    }
+    setTimeout(() => setShareStatus(null), 2500);
+  };
+
   return (
     <div className="space-y-4">
+      {/* Offline / Stale Network Banner */}
+      {(isOffline || connStatus === 'stale') && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] px-4 py-3 text-xs text-[var(--color-text-primary)]"
+        >
+          <div className="flex items-center gap-3">
+            <img src="/krikbuzz-offline.svg" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
+            <div>
+              <div className="font-bold uppercase tracking-wider text-[var(--color-warning)]">
+                {isOffline ? 'Offline Mode — Showing Cached Scorecard' : 'Connection Interrupted — Reconnecting'}
+              </div>
+              <p className="text-[var(--color-text-secondary)]">
+                Last confirmed delivery #{lastSeqRef.current}
+                {cachedOfflineScore ? ` · Snapshot saved ${new Date(cachedOfflineScore.savedAt).toLocaleTimeString()}` : ''}.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void matchQuery.refetch();
+              void scorecardQuery.refetch();
+              void fillGapFromRest(lastSeqRef.current);
+            }}
+            className="inline-flex items-center gap-1.5 rounded bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Resync Now</span>
+          </button>
+        </div>
+      )}
+
+      {/* Compact Sticky Mobile Score Strip (shown when main scoreboard scrolls out of view) */}
+      {showStickyScore && (
+        <div className="sticky top-[44px] z-30 flex items-center justify-between rounded-md border border-[var(--color-border)] bg-[var(--color-secondary)] px-3.5 py-2 text-xs text-white shadow-sm md:hidden">
+          <div className="flex items-center gap-2 font-bold tabular-nums">
+            <span
+              className="inline-block h-2 w-2 rounded-full"
+              style={{ backgroundColor: connStatus === 'live' ? '#22c55e' : '#f59e0b' }}
+              aria-hidden="true"
+            />
+            <span>{match.battingTeam?.shortName ?? 'BAT'}</span>
+            <span className="text-sm font-extrabold">
+              {score.runs}/{score.wickets}
+            </span>
+            <span className="text-stone-300">({score.overs})</span>
+          </div>
+          <span className="text-[11px] tabular-nums text-[#f3d49a]">
+            CRR {score.runRate.toFixed(2)} · #{lastSeqRef.current}
+          </span>
+        </div>
+      )}
+
       {/* Live Wicket Toast */}
       {wicketToast && (
         <div
@@ -742,8 +921,21 @@ export default function MatchCentrePage() {
         </div>
       )}
 
+      {alertNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900"
+        >
+          <span>{alertNotice}</span>
+          <button type="button" onClick={() => setAlertNotice(null)} className="font-bold underline">
+            OK
+          </button>
+        </div>
+      )}
+
       {/* Cricbuzz-style Match Header & Scoreboard Card */}
       <section
+        ref={scoreboardRef}
         aria-label="Live Scoreboard"
         className="overflow-hidden rounded-md border border-[var(--color-border)] bg-white shadow-xs"
       >
@@ -759,13 +951,27 @@ export default function MatchCentrePage() {
               {score.targetRuns && (
                 <span className="text-[var(--color-warning)]">· Target {score.targetRuns}</span>
               )}
+              {ageSeconds !== null && (
+                <span className="font-normal normal-case text-[var(--color-text-muted)]">
+                  · Updated {ageSeconds}s ago
+                </span>
+              )}
             </div>
             <h1 className="mt-1 text-lg font-extrabold text-[var(--color-text-primary)] sm:text-xl">
               {match.name}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleShareSummary}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-white px-3 py-1 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{shareStatus ?? 'Share'}</span>
+            </button>
+
             <button
               type="button"
               onClick={handleToggleWicketAlerts}
@@ -934,12 +1140,29 @@ export default function MatchCentrePage() {
             (b) => b.cycle === cycle && b.innings === innings
           );
           const recentSixLegal: typeof inningsBalls = [];
+          const recent18Legal: typeof inningsBalls = [];
           for (const b of inningsBalls) {
-            if (b.isLegal) recentSixLegal.push(b);
-            if (recentSixLegal.length >= 6) break;
+            if (b.isLegal) {
+              if (recentSixLegal.length < 6) recentSixLegal.push(b);
+              if (recent18Legal.length < 18) recent18Legal.push(b);
+            }
+            if (recent18Legal.length >= 18) break;
           }
           const last6Runs = recentSixLegal.reduce((sum, b) => sum + b.totalRuns, 0);
           const last6Wickets = recentSixLegal.filter((b) => b.isWicket).length;
+          const recentRR =
+            recent18Legal.length > 0
+              ? (recent18Legal.reduce((s, b) => s + b.totalRuns, 0) / recent18Legal.length) * 6
+              : null;
+          const momentumLabel =
+            recentRR === null || score.legalBalls < 12
+              ? 'Opening'
+              : recentRR >= score.runRate + 1.5
+                ? 'Batting Surge'
+                : recentRR <= score.runRate - 1.5
+                  ? 'Bowling Squeeze'
+                  : 'Steady';
+
           const foursCount = inningsBalls.filter((b) => b.batterRuns === 4).length;
           const sixesCount = inningsBalls.filter((b) => b.batterRuns === 6).length;
           const totalBallsInFormat = (match.formatOvers || 20) * 6;
@@ -952,12 +1175,23 @@ export default function MatchCentrePage() {
             runsNeeded !== null && ballsRem > 0
               ? ((runsNeeded / ballsRem) * 6).toFixed(2)
               : null;
+          const projectedScore =
+            innings === 1 && score.legalBalls > 0
+              ? Math.round((score.runs / score.legalBalls) * totalBallsInFormat)
+              : null;
+          const activeInnCard = scorecardQuery.data?.innings?.find(
+            (i) => i.inningsNo === innings
+          );
+          const activePartnership = activeInnCard?.partnerships?.find((p) => p.isUnbroken);
 
           return (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-2 text-xs text-[var(--color-text-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-2.5 text-xs text-[var(--color-text-secondary)]">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span className="font-bold uppercase tracking-wider text-[10px] text-[var(--color-primary)]">
                   Match Pulse
+                </span>
+                <span className="rounded bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border border-[var(--color-border)] text-[var(--color-secondary)]">
+                  {momentumLabel}
                 </span>
                 <span className="tabular-nums">
                   Last 6 legal balls:{' '}
@@ -965,6 +1199,14 @@ export default function MatchCentrePage() {
                     {recentSixLegal.length > 0 ? `${last6Runs} runs, ${last6Wickets} wkt` : 'Not enough data'}
                   </strong>
                 </span>
+                {activePartnership && (
+                  <span className="tabular-nums">
+                    Partnership:{' '}
+                    <strong className="text-[var(--color-text-primary)]">
+                      {activePartnership.runs} ({activePartnership.balls})
+                    </strong>
+                  </span>
+                )}
                 <span className="tabular-nums">
                   Boundaries:{' '}
                   <strong className="text-[var(--color-text-primary)]">
@@ -972,12 +1214,16 @@ export default function MatchCentrePage() {
                   </strong>
                 </span>
               </div>
-              {runsNeeded !== null && (
+              {runsNeeded !== null ? (
                 <div className="font-semibold tabular-nums text-[var(--color-secondary)]">
                   Need <strong>{runsNeeded}</strong> off <strong>{ballsRem}</strong> balls
                   {rrr ? ` · RRR ${rrr}` : ''}
                 </div>
-              )}
+              ) : projectedScore !== null ? (
+                <div className="font-semibold tabular-nums text-[var(--color-text-secondary)]">
+                  Projected at CRR: <strong className="text-[var(--color-text-primary)]">{projectedScore}</strong>
+                </div>
+              ) : null}
             </div>
           );
         })()}
@@ -1264,6 +1510,23 @@ export default function MatchCentrePage() {
                             (w {activeInn.extrasBreakdown.wides}, nb {activeInn.extrasBreakdown.noballs}, b {activeInn.extrasBreakdown.byes}, lb {activeInn.extrasBreakdown.legByes})
                           </span>
                         </div>
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-white px-3 py-2 text-xs">
+                          <span className="font-extrabold uppercase tracking-wider text-[var(--color-text-primary)]">
+                            Total
+                          </span>
+                          <span className="font-extrabold tabular-nums text-[var(--color-primary)]">
+                            {activeInn.score.runs}/{activeInn.score.wickets}{' '}
+                            <span className="font-normal text-[var(--color-text-secondary)]">
+                              ({activeInn.score.overs} Ov, RR {activeInn.score.runRate.toFixed(2)})
+                            </span>
+                          </span>
+                        </div>
+                        {activeInn.yetToBat && activeInn.yetToBat.length > 0 && (
+                          <div className="mt-2 rounded bg-[var(--color-surface-elevated)] px-3 py-2 text-xs text-[var(--color-text-secondary)]">
+                            <span className="font-bold text-[var(--color-text-primary)]">Yet to bat: </span>
+                            <span>{activeInn.yetToBat.map((p) => p.name).join(', ')}</span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Fall of Wickets */}
@@ -1339,20 +1602,22 @@ export default function MatchCentrePage() {
                           Bowling · {activeInn.bowlingTeam.name}
                         </h3>
                         <div className="overflow-x-auto rounded border border-[var(--color-border)]">
-                          <table className="w-full min-w-[440px] text-left text-xs">
+                          <table className="w-full min-w-[480px] text-left text-xs">
                             <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] font-bold uppercase text-[var(--color-text-secondary)]">
                               <tr>
                                 <th className="px-3 py-2">Bowler</th>
                                 <th className="px-3 py-2 text-right">O</th>
+                                <th className="px-3 py-2 text-right">M</th>
                                 <th className="px-3 py-2 text-right">R</th>
                                 <th className="px-3 py-2 text-right">W</th>
+                                <th className="px-3 py-2 text-right">0s</th>
                                 <th className="px-3 py-2 text-right">Econ</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-[var(--color-border)]">
                               {activeInn.bowling.length === 0 ? (
                                 <tr>
-                                  <td colSpan={5} className="px-3 py-6 text-center text-[var(--color-text-muted)]">
+                                  <td colSpan={7} className="px-3 py-6 text-center text-[var(--color-text-muted)]">
                                     No bowling spells in Innings {activeInn.inningsNo} yet.
                                   </td>
                                 </tr>
@@ -1366,10 +1631,16 @@ export default function MatchCentrePage() {
                                       {bw.overs}
                                     </td>
                                     <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                      {bw.maidens ?? 0}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
                                       {bw.runsConceded}
                                     </td>
                                     <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-secondary)]">
                                       {bw.wickets}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
+                                      {bw.dots ?? 0}
                                     </td>
                                     <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">
                                       {bw.economy.toFixed(2)}
@@ -1381,6 +1652,48 @@ export default function MatchCentrePage() {
                           </table>
                         </div>
                       </div>
+
+                      {/* Playing XI Squads */}
+                      {activeInn.battingSquad && activeInn.bowlingSquad && (
+                        <div>
+                          <h3 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Playing XI Squads</span>
+                          </h3>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3 text-xs">
+                              <div className="font-bold text-[var(--color-primary)]">
+                                {activeInn.battingTeam.name}
+                              </div>
+                              <ul className="mt-1.5 space-y-1 text-[11px] text-[var(--color-text-secondary)]">
+                                {activeInn.battingSquad.map((p) => (
+                                  <li key={p.name} className="flex justify-between">
+                                    <span className="font-medium text-[var(--color-text-primary)]">
+                                      {p.batOrder}. {p.name}
+                                    </span>
+                                    <span className="capitalize text-[var(--color-text-muted)]">{p.roleLabel}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3 text-xs">
+                              <div className="font-bold text-[var(--color-secondary)]">
+                                {activeInn.bowlingTeam.name}
+                              </div>
+                              <ul className="mt-1.5 space-y-1 text-[11px] text-[var(--color-text-secondary)]">
+                                {activeInn.bowlingSquad.map((p) => (
+                                  <li key={p.name} className="flex justify-between">
+                                    <span className="font-medium text-[var(--color-text-primary)]">
+                                      {p.batOrder}. {p.name}
+                                    </span>
+                                    <span className="capitalize text-[var(--color-text-muted)]">{p.roleLabel}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -1390,37 +1703,55 @@ export default function MatchCentrePage() {
                 Waiting for the next delivery from the live simulator...
               </div>
             ) : (() => {
-              const filteredBalls = balls.filter((b) => {
-                if (ballFilter === 'boundaries') return b.batterRuns === 4 || b.batterRuns === 6;
-                if (ballFilter === 'wickets') return b.isWicket;
-                if (ballFilter === 'extras') return !b.isLegal || b.byeRuns > 0 || b.legbyeRuns > 0;
-                return true;
-              });
+              const filteredBalls = balls
+                .filter((b) => {
+                  if (ballFilter === 'boundaries') return b.batterRuns === 4 || b.batterRuns === 6;
+                  if (ballFilter === 'wickets') return b.isWicket;
+                  if (ballFilter === 'extras') return !b.isLegal || b.byeRuns > 0 || b.legbyeRuns > 0;
+                  return true;
+                })
+                .slice()
+                .sort((a, b) => (ballSort === 'desc' ? b.seq - a.seq : a.seq - b.seq));
+
+              const activeInnForFeed = scorecardQuery.data?.innings?.find(
+                (i) => i.inningsNo === innings
+              );
 
               return (
                 <>
-                  <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Ball feed filters">
-                    {(
-                      [
-                        { id: 'all', label: 'All' },
-                        { id: 'boundaries', label: '4s & 6s' },
-                        { id: 'wickets', label: 'Wickets' },
-                        { id: 'extras', label: 'Extras' },
-                      ] as const
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setBallFilter(f.id)}
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
-                          ballFilter === f.id
-                            ? 'bg-[var(--color-secondary)] text-white'
-                            : 'border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ball feed filters">
+                      {(
+                        [
+                          { id: 'all', label: 'All' },
+                          { id: 'boundaries', label: '4s & 6s' },
+                          { id: 'wickets', label: 'Wickets' },
+                          { id: 'extras', label: 'Extras' },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setBallFilter(f.id)}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                            ballFilter === f.id
+                              ? 'bg-[var(--color-secondary)] text-white'
+                              : 'border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setBallSort((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                      className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                    >
+                      <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
+                      <span>{ballSort === 'desc' ? 'Newest First' : 'Oldest First'}</span>
+                    </button>
                   </div>
                   {filteredBalls.length === 0 ? (
                     <div className="py-10 text-center text-xs text-[var(--color-text-muted)]">
@@ -1428,14 +1759,34 @@ export default function MatchCentrePage() {
                     </div>
                   ) : (
                     <ul className="mt-3 divide-y divide-[var(--color-border)] max-h-[700px] overflow-y-auto pr-1">
-                      {filteredBalls.map((b) => {
+                      {filteredBalls.map((b, idx) => {
                   const comm = commentaries[b.seq];
                   const overBallLabel = b.legalBallNo
                     ? `${b.over - 1}.${b.legalBallNo}`
                     : `${b.over - 1}.${b.delivery}*`;
+                  const isOverEnd = b.isLegal && b.legalBallNo === 6;
+                  const prevBall = idx > 0 ? filteredBalls[idx - 1] : null;
+                  const showOverBanner =
+                    ballFilter === 'all' &&
+                    b.cycle === cycle &&
+                    b.innings === innings &&
+                    (isOverEnd || (prevBall && prevBall.over !== b.over));
+                  const overSummaryRow = activeInnForFeed?.overSummaries.find(
+                    (ov) => ov.overNo === b.over
+                  );
 
                   return (
                     <li key={b.seq} className="py-3.5">
+                      {showOverBanner && overSummaryRow && (
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-[11px]">
+                          <span className="font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                            Over {overSummaryRow.overNo} · {overSummaryRow.bowlerName}
+                          </span>
+                          <span className="font-bold tabular-nums text-[var(--color-text-primary)]">
+                            {overSummaryRow.runs} runs · Score {overSummaryRow.cumulativeScore}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <span
@@ -1613,6 +1964,26 @@ export default function MatchCentrePage() {
                 </div>
               )}
 
+              {/* Recent Settled Overs */}
+              {predQuery.data?.recentSettled && predQuery.data.recentSettled.length > 0 && (
+                <div className="mt-4 border-t border-[var(--color-border)] pt-3">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
+                    Recent Over Settlements
+                  </h3>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {predQuery.data.recentSettled.slice(0, 4).map((rs) => (
+                      <span
+                        key={rs.over}
+                        className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2 py-1 text-[11px] tabular-nums text-[var(--color-text-secondary)]"
+                      >
+                        Ov {rs.over}: <strong className="text-[var(--color-text-primary)]">{rs.actualRuns}</strong>{' '}
+                        ({rs.actualBucket ?? '-'})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Leaderboard */}
               <div className="mt-4 border-t border-[var(--color-border)] pt-3">
                 <div className="flex items-center justify-between">
@@ -1626,6 +1997,14 @@ export default function MatchCentrePage() {
                     Full table →
                   </Link>
                 </div>
+                {user && (() => {
+                  const myEntry = leaderboard.find((l) => l.userId === user.id);
+                  return myEntry ? (
+                    <div className="mt-2 rounded border border-[#e8c6c8] bg-[var(--color-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)]">
+                      Your rank: #{myEntry.rank} · {myEntry.points} pts
+                    </div>
+                  ) : null;
+                })()}
                 {leaderboard.length === 0 ? (
                   <p className="mt-2 text-xs text-[var(--color-text-muted)]">
                     No settled predictions yet in this cycle.
@@ -1671,7 +2050,10 @@ export default function MatchCentrePage() {
 
               <div className="mt-3 h-52 overflow-y-auto space-y-2 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3">
                 {chatMessages.length === 0 ? (
-                  <p className="text-xs text-[var(--color-text-muted)]">No messages yet. Say hello!</p>
+                  <div className="flex h-full flex-col items-center justify-center text-center">
+                    <img src="/krikbuzz-mascot.svg" alt="" width={40} height={40} className="mb-2 h-10 w-10" />
+                    <p className="text-xs text-[var(--color-text-muted)]">No messages yet. Say hello!</p>
+                  </div>
                 ) : (
                   chatMessages.map((msg) => (
                     <div key={msg.id} className="text-xs">
@@ -1754,8 +2136,10 @@ export default function MatchCentrePage() {
                   <div className="flex flex-wrap gap-1.5" role="group" aria-label="Suggested match questions">
                     {[
                       'Who is the top scorer?',
+                      'Who is the leading wicket taker?',
+                      'What is the current partnership?',
                       'What is the current score?',
-                      'How many wickets have fallen?',
+                      'How many extras and fours have been hit?',
                     ].map((prompt) => (
                       <button
                         key={prompt}
@@ -1843,6 +2227,20 @@ export default function MatchCentrePage() {
                           <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
                       </button>
+                    </div>
+                  )}
+
+                  {askHistory.length > 1 && (
+                    <div className="space-y-1.5 border-t border-[var(--color-border)] pt-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
+                        Recent Questions
+                      </div>
+                      {askHistory.slice(1).map((item, idx) => (
+                        <div key={idx} className="rounded bg-[var(--color-surface-elevated)] px-2.5 py-1.5 text-[11px]">
+                          <div className="font-semibold text-[var(--color-text-primary)]">{item.q}</div>
+                          <div className="mt-0.5 text-[var(--color-text-secondary)]">{item.a}</div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </form>
