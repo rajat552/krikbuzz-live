@@ -56,7 +56,7 @@ export default function NotFound() {
         {/* Main Content */}
         <div className="p-6 sm:p-10">
           <div className="flex flex-col items-center text-center">
-            <div className="mb-5 flex items-center justify-center rounded-full border border-[#e8c6c8] bg-[var(--color-primary-soft)] p-3">
+            <div className="mb-5 flex items-center justify-center rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] p-3">
               <img
                 src="/krikbuzz-mascot.svg"
                 alt=""
@@ -66,7 +66,7 @@ export default function NotFound() {
               />
             </div>
 
-            <p className="text-5xl font-black tracking-tight tabular-nums text-[var(--color-primary)] sm:text-6xl">
+            <p className="text-5xl font-black tracking-tight tabular-nums text-[var(--color-primary-text)] sm:text-6xl">
               404
             </p>
             <h1
@@ -109,7 +109,7 @@ export default function NotFound() {
                     href={item.href}
                     className="group flex items-start gap-3 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] transition"
                   >
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-primary)] group-hover:bg-[var(--color-primary)] group-hover:text-white transition">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-primary-text)] group-hover:bg-[var(--color-primary)] group-hover:text-white transition">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <span className="min-w-0">
