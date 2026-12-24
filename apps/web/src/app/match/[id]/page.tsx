@@ -722,13 +722,13 @@ export default function MatchCentrePage() {
             </div>
           </div>
         )}
-        <div className="rounded-md border border-[var(--color-border)] bg-white p-5">
+        <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
           <p className="text-xs font-semibold text-[var(--color-text-secondary)]">
             Connecting to live match stream...
           </p>
           <div className="mt-3 h-24 animate-pulse rounded bg-[var(--color-surface-elevated)]" />
         </div>
-        <div className="h-80 animate-pulse rounded-md border border-[var(--color-border)] bg-white" />
+        <div className="h-80 animate-pulse rounded-md border border-[var(--color-border)] bg-[var(--color-surface)]" />
       </div>
     );
   }
@@ -748,7 +748,7 @@ export default function MatchCentrePage() {
               height={72}
               className="mx-auto mb-3 h-18 w-18"
             />
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
               404 · Match Not Found
             </p>
             <h1 className="mt-1 text-2xl font-extrabold text-[var(--color-text-primary)]">
@@ -799,9 +799,9 @@ export default function MatchCentrePage() {
           </div>
         )}
 
-        <div role="alert" className="rounded-md border border-red-300 bg-red-50 p-6 text-red-900">
+        <div role="alert" className="rounded-md border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-6 text-[var(--color-danger)]">
           <h2 className="text-lg font-bold">Match unavailable</h2>
-          <p className="mt-1 text-sm text-red-700">
+          <p className="mt-1 text-sm text-[var(--color-danger)]">
             {matchQuery.error instanceof Error ? matchQuery.error.message : 'Match not found.'}
           </p>
           <button
@@ -908,13 +908,13 @@ export default function MatchCentrePage() {
       {wicketToast && (
         <div
           role="status"
-          className="flex items-center justify-between rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm font-bold text-[var(--color-danger)] shadow-xs"
+          className="flex items-center justify-between rounded-md border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm font-bold text-[var(--color-danger)] shadow-xs"
         >
           <span>{wicketToast}</span>
           <button
             type="button"
             onClick={() => setWicketToast(null)}
-            className="text-xs underline hover:text-red-900"
+            className="text-xs underline hover:text-[var(--color-danger)]"
           >
             Dismiss
           </button>
@@ -924,7 +924,7 @@ export default function MatchCentrePage() {
       {alertNotice && (
         <div
           role="status"
-          className="flex items-center justify-between rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900"
+          className="flex items-center justify-between rounded-md border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] px-4 py-2 text-xs text-[var(--color-warning)]"
         >
           <span>{alertNotice}</span>
           <button type="button" onClick={() => setAlertNotice(null)} className="font-bold underline">
@@ -937,7 +937,7 @@ export default function MatchCentrePage() {
       <section
         ref={scoreboardRef}
         aria-label="Live Scoreboard"
-        className="overflow-hidden rounded-md border border-[var(--color-border)] bg-white shadow-xs"
+        className="overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-3">
           <div>
@@ -945,7 +945,7 @@ export default function MatchCentrePage() {
               <span className="rounded bg-[var(--color-danger)] px-2 py-0.5 text-[10px] text-white">
                 LIVE
               </span>
-              <span className="text-[var(--color-primary)]">
+              <span className="text-[var(--color-primary-text)]">
                 Cycle {cycle} · Innings {innings}
               </span>
               {score.targetRuns && (
@@ -966,7 +966,7 @@ export default function MatchCentrePage() {
             <button
               type="button"
               onClick={handleShareSummary}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-white px-3 py-1 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition"
             >
               <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{shareStatus ?? 'Share'}</span>
@@ -978,8 +978,8 @@ export default function MatchCentrePage() {
               aria-pressed={wicketAlertsEnabled}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
                 wicketAlertsEnabled
-                  ? 'border-amber-400 bg-amber-50 text-amber-800'
-                  : 'border-[var(--color-border)] bg-white text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                  ? 'border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]'
+                  : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
               }`}
             >
               {wicketAlertsEnabled ? (
@@ -994,10 +994,10 @@ export default function MatchCentrePage() {
               aria-live="polite"
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
                 connStatus === 'live'
-                  ? 'border-[#dfb8ba] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                  ? 'border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] text-[var(--color-primary-text)]'
                   : connStatus === 'reconnecting' || connStatus === 'connecting'
-                    ? 'border-amber-300 bg-amber-50 text-amber-800'
-                    : 'border-red-300 bg-red-50 text-[var(--color-danger)]'
+                    ? 'border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]'
+                    : 'border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
               }`}
             >
               {connStatus === 'live' ? (
@@ -1116,7 +1116,7 @@ export default function MatchCentrePage() {
                           : b.batterRuns === 4
                             ? 'bg-[var(--color-info)] text-white'
                             : !b.isLegal
-                              ? 'border border-amber-400 bg-amber-50 text-amber-800'
+                              ? 'border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]'
                               : 'border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)]'
                     }`}
                   >
@@ -1187,10 +1187,10 @@ export default function MatchCentrePage() {
           return (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-2.5 text-xs text-[var(--color-text-secondary)]">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="font-bold uppercase tracking-wider text-[10px] text-[var(--color-primary)]">
+                <span className="font-bold uppercase tracking-wider text-[10px] text-[var(--color-primary-text)]">
                   Match Pulse
                 </span>
-                <span className="rounded bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border border-[var(--color-border)] text-[var(--color-secondary)]">
+                <span className="rounded bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border border-[var(--color-border)] text-[var(--color-info-text)]">
                   {momentumLabel}
                 </span>
                 <span className="tabular-nums">
@@ -1215,7 +1215,7 @@ export default function MatchCentrePage() {
                 </span>
               </div>
               {runsNeeded !== null ? (
-                <div className="font-semibold tabular-nums text-[var(--color-secondary)]">
+                <div className="font-semibold tabular-nums text-[var(--color-info-text)]">
                   Need <strong>{runsNeeded}</strong> off <strong>{ballsRem}</strong> balls
                   {rrr ? ` · RRR ${rrr}` : ''}
                 </div>
@@ -1233,9 +1233,9 @@ export default function MatchCentrePage() {
       {inningsSummary && (
         <section
           aria-label="Innings Summary Highlights"
-          className="rounded-md border border-[#e8c6c8] bg-[var(--color-primary-soft)] p-4 sm:p-5"
+          className="rounded-md border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] p-4 sm:p-5"
         >
-          <h2 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+          <h2 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             <span>
               Innings Summary · Cycle {inningsSummary.cycle} Inn {inningsSummary.innings} (
@@ -1246,7 +1246,7 @@ export default function MatchCentrePage() {
             {inningsSummary.highlights.map((h, i) => (
               <li
                 key={i}
-                className="rounded border border-[#e8c6c8] bg-white px-3 py-2 text-xs text-[var(--color-text-primary)]"
+                className="rounded border border-[var(--color-primary-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text-primary)]"
               >
                 {h}
               </li>
@@ -1256,7 +1256,7 @@ export default function MatchCentrePage() {
       )}
 
       {/* Mobile Tab Bar */}
-      <div className="flex gap-1 overflow-x-auto rounded-md border border-[var(--color-border)] bg-white p-1 lg:hidden shadow-xs">
+      <div className="flex gap-1 overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-1 lg:hidden shadow-xs">
         {(
           [
             { id: 'feed', label: 'Ball Feed', icon: Activity },
@@ -1284,7 +1284,7 @@ export default function MatchCentrePage() {
               className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded px-2.5 py-2 text-xs font-bold transition ${
                 active
                   ? 'bg-[var(--color-primary)] text-white'
-                  : 'text-[var(--color-text-secondary)] hover:bg-gray-100'
+                  : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-muted)]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1302,7 +1302,7 @@ export default function MatchCentrePage() {
           aria-label="Ball-by-ball feed, scorecard, overs, and analytics"
           className={`min-w-0 lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' || activeTab === 'overs' || activeTab === 'analytics' ? 'block' : 'hidden lg:block'}`}
         >
-          <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
+          <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -1383,7 +1383,7 @@ export default function MatchCentrePage() {
                           onClick={() => setSelectedInnings(inn.inningsNo)}
                           className={`rounded border px-3 py-1 text-xs font-bold transition ${
                             activeInn.inningsNo === inn.inningsNo
-                              ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                              ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary-text)]'
                               : 'border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)]'
                           }`}
                         >
@@ -1411,7 +1411,7 @@ export default function MatchCentrePage() {
                             className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                              <span className="font-extrabold text-[var(--color-primary)]">
+                              <span className="font-extrabold text-[var(--color-primary-text)]">
                                 Over {ov.overNo} · <span className="text-[var(--color-text-primary)]">{ov.bowlerName}</span>
                               </span>
                               <span className="tabular-nums font-bold text-[var(--color-text-primary)]">
@@ -1430,8 +1430,8 @@ export default function MatchCentrePage() {
                                         : b.batterRuns === 4
                                           ? 'bg-[var(--color-info)] text-white'
                                           : !b.isLegal
-                                            ? 'border border-amber-400 bg-amber-50 text-amber-800'
-                                            : 'border border-[var(--color-border)] bg-white text-[var(--color-text-primary)]'
+                                            ? 'border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] text-[var(--color-warning)]'
+                                            : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)]'
                                   }`}
                                 >
                                   {b.label}
@@ -1446,7 +1446,7 @@ export default function MatchCentrePage() {
                     <>
                       {/* Batting Table with Dismissal Status */}
                       <div>
-                        <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                        <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
                           Batting · {activeInn.battingTeam.name} (Innings {activeInn.inningsNo})
                         </h3>
                         <div className="overflow-x-auto rounded border border-[var(--color-border)]">
@@ -1475,14 +1475,14 @@ export default function MatchCentrePage() {
                                       <div className="font-semibold text-[var(--color-text-primary)]">
                                         {b.name}
                                         {activeInn.inningsNo === innings && latestBall?.batter === b.name && (
-                                          <span className="ml-1 text-[var(--color-primary)]">*</span>
+                                          <span className="ml-1 text-[var(--color-primary-text)]">*</span>
                                         )}
                                       </div>
                                       <div className="text-[11px] text-[var(--color-text-muted)]">
                                         {b.dismissalText}
                                       </div>
                                     </td>
-                                    <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-primary)]">
+                                    <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-primary-text)]">
                                       {b.runs}
                                     </td>
                                     <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
@@ -1510,11 +1510,11 @@ export default function MatchCentrePage() {
                             (w {activeInn.extrasBreakdown.wides}, nb {activeInn.extrasBreakdown.noballs}, b {activeInn.extrasBreakdown.byes}, lb {activeInn.extrasBreakdown.legByes})
                           </span>
                         </div>
-                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-white px-3 py-2 text-xs">
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs">
                           <span className="font-extrabold uppercase tracking-wider text-[var(--color-text-primary)]">
                             Total
                           </span>
-                          <span className="font-extrabold tabular-nums text-[var(--color-primary)]">
+                          <span className="font-extrabold tabular-nums text-[var(--color-primary-text)]">
                             {activeInn.score.runs}/{activeInn.score.wickets}{' '}
                             <span className="font-normal text-[var(--color-text-secondary)]">
                               ({activeInn.score.overs} Ov, RR {activeInn.score.runRate.toFixed(2)})
@@ -1568,7 +1568,7 @@ export default function MatchCentrePage() {
                                         {p.batter1Runs} ({p.batter1Balls})
                                       </span>
                                     </span>
-                                    <span className="rounded bg-white px-2 py-0.5 font-extrabold tabular-nums text-[var(--color-primary)] border border-[var(--color-border)]">
+                                    <span className="rounded bg-[var(--color-surface)] px-2 py-0.5 font-extrabold tabular-nums text-[var(--color-primary-text)] border border-[var(--color-border)]">
                                       {p.runs} ({p.balls})
                                       {p.isUnbroken ? '*' : ''}
                                     </span>
@@ -1598,7 +1598,7 @@ export default function MatchCentrePage() {
 
                       {/* Bowling Table */}
                       <div>
-                        <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-secondary)]">
+                        <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--color-info-text)]">
                           Bowling · {activeInn.bowlingTeam.name}
                         </h3>
                         <div className="overflow-x-auto rounded border border-[var(--color-border)]">
@@ -1636,7 +1636,7 @@ export default function MatchCentrePage() {
                                     <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
                                       {bw.runsConceded}
                                     </td>
-                                    <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-secondary)]">
+                                    <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--color-info-text)]">
                                       {bw.wickets}
                                     </td>
                                     <td className="px-3 py-2 text-right tabular-nums text-[var(--color-text-secondary)]">
@@ -1662,7 +1662,7 @@ export default function MatchCentrePage() {
                           </h3>
                           <div className="grid gap-3 sm:grid-cols-2">
                             <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3 text-xs">
-                              <div className="font-bold text-[var(--color-primary)]">
+                              <div className="font-bold text-[var(--color-primary-text)]">
                                 {activeInn.battingTeam.name}
                               </div>
                               <ul className="mt-1.5 space-y-1 text-[11px] text-[var(--color-text-secondary)]">
@@ -1677,7 +1677,7 @@ export default function MatchCentrePage() {
                               </ul>
                             </div>
                             <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3 text-xs">
-                              <div className="font-bold text-[var(--color-secondary)]">
+                              <div className="font-bold text-[var(--color-info-text)]">
                                 {activeInn.bowlingTeam.name}
                               </div>
                               <ul className="mt-1.5 space-y-1 text-[11px] text-[var(--color-text-secondary)]">
@@ -1779,7 +1779,7 @@ export default function MatchCentrePage() {
                     <li key={b.seq} className="py-3.5">
                       {showOverBanner && overSummaryRow && (
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-[11px]">
-                          <span className="font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                          <span className="font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
                             Over {overSummaryRow.overNo} · {overSummaryRow.bowlerName}
                           </span>
                           <span className="font-bold tabular-nums text-[var(--color-text-primary)]">
@@ -1802,7 +1802,7 @@ export default function MatchCentrePage() {
                           </span>
                           <div>
                             <div className="text-xs font-bold text-[var(--color-text-primary)]">
-                              <span className="tabular-nums text-[var(--color-primary)]">
+                              <span className="tabular-nums text-[var(--color-primary-text)]">
                                 {overBallLabel}
                               </span>
                               {' · '}
@@ -1813,12 +1813,12 @@ export default function MatchCentrePage() {
                             <div className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
                               Seq #{b.seq} · Score {b.score.runs}/{b.score.wickets}
                               {!b.isLegal && (
-                                <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
+                                <span className="ml-2 rounded bg-[var(--color-warning-soft)] px-1.5 py-0.5 font-semibold text-[var(--color-warning)]">
                                   {b.wideRuns > 0 ? 'Wide' : 'No-ball'}
                                 </span>
                               )}
                               {b.isWicket && (
-                                <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 font-semibold text-[var(--color-danger)]">
+                                <span className="ml-2 rounded bg-[var(--color-danger-soft)] px-1.5 py-0.5 font-semibold text-[var(--color-danger)]">
                                   Wicket ({b.wicketType?.replace('_', ' ')})
                                 </span>
                               )}
@@ -1831,7 +1831,7 @@ export default function MatchCentrePage() {
                         {comm ? (
                           <div className="flex items-start justify-between gap-2">
                             <p>{comm.text}</p>
-                            <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">
+                            <span className="shrink-0 rounded bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">
                               {comm.source}
                             </span>
                           </div>
@@ -1860,9 +1860,9 @@ export default function MatchCentrePage() {
             aria-label="Predictions and Leaderboard"
             className={`${activeTab === 'predict' ? 'block' : 'hidden lg:block'}`}
           >
-            <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
+            <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
               <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
-                <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
                   <Trophy className="h-4 w-4 text-amber-500" aria-hidden="true" />
                   <span>Over Predictions</span>
                 </h2>
@@ -1873,13 +1873,13 @@ export default function MatchCentrePage() {
 
               {!user ? (
                 <div className="mt-3 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3.5 text-xs text-[var(--color-text-secondary)]">
-                  <Link href="/login" className="font-bold text-[var(--color-primary)] hover:underline">
+                  <Link href="/login" className="font-bold text-[var(--color-primary-text)] hover:underline">
                     Sign in
                   </Link>{' '}
                   to predict runs in upcoming overs and climb the leaderboard.
                 </div>
               ) : openWindows.length === 0 ? (
-                <div className="mt-3 flex items-center gap-2 rounded border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+                <div className="mt-3 flex items-center gap-2 rounded border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] p-3.5 text-xs text-[var(--color-warning)]">
                   <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>All active over windows are currently locked. Next window opens soon.</span>
                 </div>
@@ -1910,7 +1910,7 @@ export default function MatchCentrePage() {
                         type="button"
                         disabled={predSubmitting || !selectedOver}
                         onClick={() => handlePredict(bucket)}
-                        className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] py-2 text-xs font-bold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] hover:text-[var(--color-primary)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition"
+                        className="rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] py-2 text-xs font-bold text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] hover:text-[var(--color-primary-text)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition"
                       >
                         {bucket} runs
                       </button>
@@ -1922,8 +1922,8 @@ export default function MatchCentrePage() {
                       role="status"
                       className={`flex items-center gap-2 rounded px-3 py-2 text-xs font-medium ${
                         predFeedback.type === 'success'
-                          ? 'border border-[#e8c6c8] bg-[var(--color-success-soft)] text-[var(--color-success)]'
-                          : 'border border-red-200 bg-red-50 text-red-800'
+                          ? 'border border-[var(--color-primary-border)] bg-[var(--color-success-soft)] text-[var(--color-success)]'
+                          : 'border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
                       }`}
                     >
                       {predFeedback.type === 'success' ? (
@@ -1951,7 +1951,7 @@ export default function MatchCentrePage() {
                         </span>
                         <span className="tabular-nums">
                           {p.status === 'scored' ? (
-                            <span className="font-bold text-[var(--color-primary)]">
+                            <span className="font-bold text-[var(--color-primary-text)]">
                               +{p.pointsAwarded} pts
                             </span>
                           ) : (
@@ -1992,7 +1992,7 @@ export default function MatchCentrePage() {
                   </h3>
                   <Link
                     href="/leaderboard"
-                    className="text-[11px] font-semibold text-[var(--color-info)] hover:underline"
+                    className="text-[11px] font-semibold text-[var(--color-info-text)] hover:underline"
                   >
                     Full table →
                   </Link>
@@ -2000,7 +2000,7 @@ export default function MatchCentrePage() {
                 {user && (() => {
                   const myEntry = leaderboard.find((l) => l.userId === user.id);
                   return myEntry ? (
-                    <div className="mt-2 rounded border border-[#e8c6c8] bg-[var(--color-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)]">
+                    <div className="mt-2 rounded border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--color-primary-text)]">
                       Your rank: #{myEntry.rank} · {myEntry.points} pts
                     </div>
                   ) : null;
@@ -2017,12 +2017,12 @@ export default function MatchCentrePage() {
                         className="flex items-center justify-between rounded bg-[var(--color-surface-elevated)] px-3 py-1.5"
                       >
                         <span className="flex items-center gap-2 font-medium text-[var(--color-text-primary)]">
-                          <span className="w-5 font-bold tabular-nums text-[var(--color-primary)]">
+                          <span className="w-5 font-bold tabular-nums text-[var(--color-primary-text)]">
                             #{item.rank}
                           </span>
                           <span>{item.name}</span>
                         </span>
-                        <span className="font-bold tabular-nums text-[var(--color-primary)]">
+                        <span className="font-bold tabular-nums text-[var(--color-primary-text)]">
                           {item.points} pts
                         </span>
                       </li>
@@ -2039,10 +2039,10 @@ export default function MatchCentrePage() {
             aria-label="Moderated Fan Chat"
             className={`${activeTab === 'chat' ? 'block' : 'hidden lg:block'}`}
           >
-            <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
+            <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
               <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
-                <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
-                  <MessageSquare className="h-4 w-4 text-[var(--color-info)]" aria-hidden="true" />
+                <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
+                  <MessageSquare className="h-4 w-4 text-[var(--color-info-text)]" aria-hidden="true" />
                   <span>Fan Chat</span>
                 </h2>
                 <span className="text-[11px] text-[var(--color-text-muted)]">AI moderated · 5/10s limit</span>
@@ -2057,7 +2057,7 @@ export default function MatchCentrePage() {
                 ) : (
                   chatMessages.map((msg) => (
                     <div key={msg.id} className="text-xs">
-                      <span className="font-bold text-[var(--color-primary)]">{msg.name}: </span>
+                      <span className="font-bold text-[var(--color-primary-text)]">{msg.name}: </span>
                       <span className="text-[var(--color-text-primary)] break-words">{msg.text}</span>
                     </div>
                   ))
@@ -2067,7 +2067,7 @@ export default function MatchCentrePage() {
               {chatError && (
                 <div
                   role="alert"
-                  className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+                  className="mt-2 rounded border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-3 py-2 text-xs font-medium text-[var(--color-danger)]"
                 >
                   {chatError}
                 </div>
@@ -2085,7 +2085,7 @@ export default function MatchCentrePage() {
                     value={chatText}
                     onChange={(e) => setChatText(e.target.value)}
                     placeholder="Cheer for your team..."
-                    className="flex-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
+                    className="flex-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--color-surface)] focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -2098,7 +2098,7 @@ export default function MatchCentrePage() {
                 </form>
               ) : (
                 <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
-                  <Link href="/login" className="font-bold text-[var(--color-primary)] hover:underline">
+                  <Link href="/login" className="font-bold text-[var(--color-primary-text)] hover:underline">
                     Sign in
                   </Link>{' '}
                   to join the live fan chat.
@@ -2113,7 +2113,7 @@ export default function MatchCentrePage() {
             aria-label="Ask the Match"
             className={`${activeTab === 'ask' ? 'block' : 'hidden lg:block'}`}
           >
-            <div className="rounded-md border border-[var(--color-border)] bg-white p-5 shadow-xs">
+            <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
               <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2.5">
                 <div className="flex items-center gap-2">
                   <img
@@ -2123,7 +2123,7 @@ export default function MatchCentrePage() {
                     height={28}
                     className="h-7 w-7 shrink-0"
                   />
-                  <h2 className="flex items-center gap-1.5 text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                  <h2 className="flex items-center gap-1.5 text-sm font-extrabold uppercase tracking-wider text-[var(--color-primary-text)]">
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
                     <span>Ask the Match</span>
                   </h2>
@@ -2145,7 +2145,7 @@ export default function MatchCentrePage() {
                         key={prompt}
                         type="button"
                         onClick={() => setAskInput(prompt)}
-                        className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-text-secondary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition"
+                        className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-text-secondary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary-text)] transition"
                       >
                         {prompt}
                       </button>
@@ -2162,7 +2162,7 @@ export default function MatchCentrePage() {
                       value={askInput}
                       onChange={(e) => setAskInput(e.target.value)}
                       placeholder="e.g. Who is the top scorer?"
-                      className="flex-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
+                      className="flex-1 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--color-surface)] focus:outline-none"
                     />
                     <button
                       type="button"
@@ -2172,7 +2172,7 @@ export default function MatchCentrePage() {
                       title={listening ? 'Listening — click to stop' : 'Click to start voice input'}
                       className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-2 text-xs font-bold transition ${
                         listening
-                          ? 'border-red-400 bg-red-50 text-[var(--color-danger)] animate-pulse'
+                          ? 'border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] text-[var(--color-danger)] animate-pulse'
                           : 'border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                       }`}
                     >
@@ -2197,14 +2197,14 @@ export default function MatchCentrePage() {
                   {askError && (
                     <div
                       role="alert"
-                      className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+                      className="rounded border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-3 py-2 text-xs font-medium text-[var(--color-danger)]"
                     >
                       {askError}
                     </div>
                   )}
 
                   {askAnswer && (
-                    <div className="flex items-start justify-between gap-2 rounded border border-[#e8c6c8] bg-[var(--color-primary-soft)] p-3 text-xs text-[var(--color-text-primary)]">
+                    <div className="flex items-start justify-between gap-2 rounded border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] p-3 text-xs text-[var(--color-text-primary)]">
                       <p className="font-medium">{askAnswer}</p>
                       <button
                         type="button"
@@ -2214,8 +2214,8 @@ export default function MatchCentrePage() {
                         title={speaking ? 'Speaking — click to stop' : 'Read answer aloud'}
                         className={`inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs font-bold transition ${
                           speaking
-                            ? 'bg-red-100 text-[var(--color-danger)] animate-pulse'
-                            : 'bg-white text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)]'
+                            ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] animate-pulse'
+                            : 'bg-[var(--color-surface)] text-[var(--color-primary-text)] hover:bg-[var(--color-primary-soft)]'
                         }`}
                       >
                         {speaking ? (
@@ -2246,7 +2246,7 @@ export default function MatchCentrePage() {
                 </form>
               ) : (
                 <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
-                  <Link href="/login" className="font-bold text-[var(--color-primary)] hover:underline">
+                  <Link href="/login" className="font-bold text-[var(--color-primary-text)] hover:underline">
                     Sign in
                   </Link>{' '}
                   to ask grounded questions about live match stats.
