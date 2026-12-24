@@ -50,8 +50,8 @@ class CommentaryWorker {
           status: 'pending',
           availableAt: { lte: new Date() },
         },
-        orderBy: { createdAt: 'desc' },
-        take: 5,
+        orderBy: { createdAt: 'asc' },
+        take: 20,
       });
 
       for (const evt of events) {
