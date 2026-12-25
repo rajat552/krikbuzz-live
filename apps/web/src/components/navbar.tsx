@@ -9,6 +9,7 @@ import {
   Calendar,
   ChevronDown,
   Cpu,
+  HelpCircle,
   Home,
   LogOut,
   Menu,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { useOnboarding } from '@/lib/onboarding-context';
 import { ThemeToggle } from '@/components/theme-toggle';
 
 const NAV_LINKS = [
@@ -32,6 +34,7 @@ const NAV_LINKS = [
 export function Navbar() {
   const pathname = usePathname();
   const { user, logout, ready } = useAuth();
+  const { startTour } = useOnboarding();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [allMenuOpen, setAllMenuOpen] = useState(false);
   const allMenuRef = useRef<HTMLDivElement | null>(null);
@@ -63,7 +66,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 shadow-sm">
+      <header data-tour="main-navigation" className="sticky top-0 z-40 shadow-sm">
         {/* Primary Heritage Crimson Bar (#8B1E24) */}
         <div className="bg-[var(--color-primary)] text-[var(--color-text-inverse)]">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-2.5 py-2 sm:px-6 sm:py-2.5">
@@ -127,6 +130,16 @@ export function Navbar() {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => startTour(0)}
+                aria-label="Take a 5-step tour"
+                title="Take a 5-step tour"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-black/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-black/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
+              >
+                <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Tour</span>
+              </button>
               <ThemeToggle />
               {!ready ? (
                 <div className="h-8 w-24 animate-pulse rounded-full bg-white/20" />
