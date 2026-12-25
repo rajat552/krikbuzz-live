@@ -30,7 +30,7 @@ const QUICK_DESTINATIONS = [
   {
     href: '/about',
     label: 'System Architecture',
-    description: 'WebSocket replay & AI grounding',
+    description: 'Live scores, predictions & AI match Q&A',
     icon: Cpu,
   },
 ] as const;
