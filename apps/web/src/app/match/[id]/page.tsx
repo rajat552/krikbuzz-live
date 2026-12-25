@@ -140,7 +140,7 @@ export default function MatchCentrePage() {
     };
   }, [matchId]);
 
-  // Sync mobile tab with URL hash (#predict, #chat, #ask)
+  // Sync mobile tab with URL hash (#predict, #chat, #ask) and onboarding tour events
   useEffect(() => {
     const syncHash = () => {
       const h = window.location.hash.replace('#', '');
@@ -148,9 +148,22 @@ export default function MatchCentrePage() {
         setActiveTab(h);
       }
     };
+    const onTourStep = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ mobileTab?: MobileTab }>).detail;
+      if (detail?.mobileTab) {
+        setActiveTab(detail.mobileTab);
+        if (detail.mobileTab === 'feed') {
+          setFeedView('balls');
+        }
+      }
+    };
     syncHash();
     window.addEventListener('hashchange', syncHash);
-    return () => window.removeEventListener('hashchange', syncHash);
+    window.addEventListener('krikbuzz:tour-step', onTourStep);
+    return () => {
+      window.removeEventListener('hashchange', syncHash);
+      window.removeEventListener('krikbuzz:tour-step', onTourStep);
+    };
   }, []);
 
   // Initial queries
@@ -978,6 +991,7 @@ export default function MatchCentrePage() {
       {/* Cricbuzz-style Match Header & Scoreboard Card */}
       <section
         ref={scoreboardRef}
+        data-tour="live-scoreboard"
         aria-label="Live Scoreboard"
         className="overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs"
       >
@@ -1368,6 +1382,7 @@ export default function MatchCentrePage() {
         {/* Left: Ball-by-ball Feed, Live Scorecard, Overs & Analytics */}
         <section
           id="feed"
+          data-tour="live-commentary"
           aria-label="Ball-by-ball feed, scorecard, overs, and analytics"
           className={`min-w-0 lg:col-span-7 space-y-4 ${activeTab === 'feed' || activeTab === 'scorecard' || activeTab === 'overs' || activeTab === 'analytics' ? 'block' : 'hidden lg:block'}`}
         >
@@ -1946,6 +1961,7 @@ export default function MatchCentrePage() {
           {/* Predictions & Leaderboard */}
           <section
             id="predict"
+            data-tour="predictions"
             aria-label="Predictions and Leaderboard"
             className={`${activeTab === 'predict' ? 'block' : 'hidden lg:block'}`}
           >
@@ -2125,6 +2141,7 @@ export default function MatchCentrePage() {
           {/* Fan Chat */}
           <section
             id="chat"
+            data-tour="fan-chat"
             aria-label="Moderated Fan Chat"
             className={`${activeTab === 'chat' ? 'block' : 'hidden lg:block'}`}
           >
@@ -2199,6 +2216,7 @@ export default function MatchCentrePage() {
           {/* Ask the Match + Voice Ask + Read Aloud Toggle */}
           <section
             id="ask"
+            data-tour="ask-match"
             aria-label="Ask the Match"
             className={`${activeTab === 'ask' ? 'block' : 'hidden lg:block'}`}
           >
