@@ -79,9 +79,9 @@ I built **Krikbuzz Live** to solve this cleanly. Every delivery from the continu
 |---|---|
 | ![Innings Scorecard](docs/screenshots/scorecard.png) | ![Match Analytics](docs/screenshots/analytics.png) |
 
-| Stats & Prediction Leaderboard | 5-Step Guided Onboarding Tour |
-|---|---|
-| ![Leaderboard](docs/screenshots/leaderboard.png) | ![Onboarding Tour](docs/screenshots/onboarding-step-2-live-match.png) |
+| Stats & Prediction Leaderboard | 5-Step Guided Onboarding Tour | Pin Live Score (Match Centre) |
+|---|---|---|
+| ![Leaderboard](docs/screenshots/leaderboard.png) | ![Onboarding Tour](docs/screenshots/onboarding-step-2-live-match.png) | ![Pin Live Score](docs/screenshots/pin-live-score.png) |
 
 ## Features
 
@@ -100,6 +100,7 @@ I built **Krikbuzz Live** to solve this cleanly. Every delivery from the continu
 - **Offline PWA Scorecard:** Service worker (`sw.js` `krikbuzz-offline-v3`) caches the app shell and public match/scorecard/leaderboard/commentary responses while `localStorage` keeps a timestamped offline snapshot with `krikbuzz-offline.svg` and automatic online resync.
 - **Global Light & Dark Theme Toggle:** Accessible header switch (`role="switch"`) with Warm Ivory Light Mode and Obsidian Dark Mode, zero-flash `<head>` initialization, system preference detection, and `localStorage` persistence.
 - **5-Step Interactive Onboarding Tour:** Guided cross-route tour (`/` → `/match/demo`) with spotlight highlights, first-visit welcome prompt, `localStorage` persistence (`krikbuzz:onboarding:v1`), keyboard `Escape` support, mobile bottom-sheet layout, and restart triggers in the header/menu/footer.
+- **Pin Live Score (Floating Scoreboard):** Available on live match cards and the Match Centre header. Uses the **Document Picture-in-Picture API** on supported desktop browsers (Chrome/Edge 116+, Firefox 151+, Opera 102+) to float an always-on-top mini scoreboard while multitasking, **Video Picture-in-Picture** (`canvas.captureStream` → `<video>`) on supported mobile browsers (e.g., Chrome Android 105+, iOS Safari 13.4+), and falls back honestly to an **In-App Scorebar** when browser PiP is unavailable. (Note: standard web apps/PWAs cannot draw OS-level system overlay bubbles over all mobile apps without a native Android app.)
 
 ### Planned / Not Implemented
 - **Multi-instance Redis Pub/Sub (G1):** The WebSocket hub currently runs on a single Node.js instance. Horizontal scale-out with Redis is documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
@@ -260,6 +261,7 @@ All tests were run against an isolated local PostgreSQL 18 container (`localhost
 - **Typecheck:** `npm run typecheck` — **PASS** across all 4 workspaces
 - **Unit & API Integration Tests:** `npm test`
   - `packages/cricket-domain`: **9/9 passed** (`src/scoring.test.ts`)
+  - `apps/web`: **8/8 passed** (`npx vitest run apps/web/src/lib/pip-capabilities.test.ts`)
   - `apps/api`: **14/14 passed** (`src/tests/api.test.ts`)
 - **Production Build:** `npm run build` — **PASS** (`contracts`, `cricket-domain`, `api`, `web` 11/11 routes)
 - **50-Client WS Benchmark:** `npx tsx tests/load/ws-50-clients.ts` — **PASS** (`50` clients, `8` balls, `400/400` deliveries, `0` missing/duplicate/out-of-order, `commitToClientMs` `p50=4ms`, `p95=15ms`, `p99=17ms`, `max=17ms`, `fanoutSpreadMs` `max=15ms`)
