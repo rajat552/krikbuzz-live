@@ -266,7 +266,7 @@ Additive endpoints used by the UI: `GET /api/matches/:id`, `/scorecard`, `/playe
 
 - **Framework:** Next.js 15 App Router (`apps/web/src/app/`), React 19, Tailwind CSS v4.
 - **State & Caching:** `AuthProvider` (`auth-context.tsx`) manages Bearer JWTs; TanStack Query (`providers.tsx`) hydrates initial match/leaderboard/scorecard state; `/match/[id]/page.tsx` maintains a `ballMapRef` + `lastSeqRef` reducer so REST gap-fills and `/ws` live frames merge in strict `seq` order without duplicates.
-- **Components:** `navbar.tsx` (desktop header, dark `MATCHES` strip, 5-tab mobile bottom nav), `footer.tsx`, `match-analytics.tsx` (Live Chase Win Probability bar, Delivery Outcome Breakdown, interactive Manhattan bar chart, 2-innings Worm cumulative chart with wicket markers, Phase Breakdown), `onboarding-tour.tsx` + `onboarding-context.tsx` + `onboarding-steps.ts` (5-step cross-route guided tour with `krikbuzz:onboarding:v1` persistence), `go-back-button.tsx`, `not-found.tsx`, `error.tsx`.
+- **Components:** `navbar.tsx` (desktop header, dark `MATCHES` strip, 5-tab mobile bottom nav), `footer.tsx`, `match-analytics.tsx` (Live Chase Win Probability bar, Delivery Outcome Breakdown, interactive Manhattan bar chart, 2-innings Worm cumulative chart with wicket markers, Phase Breakdown), `pin-live-score-button.tsx` + `pinned-score-banner.tsx` + `pinned-score-context.tsx` + `pip-capabilities.ts` (Document PiP on desktop, canvas-stream Video PiP on supported mobile browsers, honest in-app scorebar fallback, single-WS ownership handoff), `onboarding-tour.tsx` + `onboarding-context.tsx` + `onboarding-steps.ts` (5-step cross-route guided tour with `krikbuzz:onboarding:v1` persistence), `go-back-button.tsx`, `not-found.tsx`, `error.tsx`.
 
 ---
 
