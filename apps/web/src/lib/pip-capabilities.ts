@@ -225,86 +225,90 @@ export function drawScoreboardToCanvas(
   const w = canvas.width;
   const h = canvas.height;
 
-  const bg = isDarkTheme ? '#171413' : '#FAF8F5';
-  const cardBg = isDarkTheme ? '#221E1C' : '#FFFFFF';
-  const border = isDarkTheme ? '#3B3431' : '#E3DDD5';
-  const textPrimary = isDarkTheme ? '#F5F2ED' : '#1F1B1A';
-  const textMuted = isDarkTheme ? '#B8AEA6' : '#6B625D';
+  const bg = isDarkTheme ? '#181413' : '#FAF8F5';
+  const surface = isDarkTheme ? '#241F1D' : '#FFFFFF';
+  const textPrimary = isDarkTheme ? '#FFFFFF' : '#1F1B1A';
+  const textMuted = isDarkTheme ? '#D6CEC7' : '#574F4A';
   const crimson = '#8B1E24';
-  const gold = '#C47F17';
+  const gold = isDarkTheme ? '#FBBF24' : '#9A5B04';
 
+  // Edge-to-edge background so small Android PiP windows stay readable
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Top Crimson Broadcast Header
+  // Top Crimson Broadcast Header (76px)
   ctx.fillStyle = crimson;
-  ctx.fillRect(0, 0, w, 66);
+  ctx.fillRect(0, 0, w, 76);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('krikbuzz.live', 24, 41);
+  ctx.font = '800 28px system-ui, -apple-system, sans-serif';
+  ctx.fillText('krikbuzz.live', 24, 48);
 
-  // Status pill
   const statusText = `${snap.statusLabel} · #${snap.seq}`;
-  ctx.font = '700 18px system-ui, -apple-system, sans-serif';
-  const statusWidth = ctx.measureText(statusText).width + 26;
+  ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+  const statusWidth = ctx.measureText(statusText).width + 32;
   ctx.fillStyle = snap.connStatus === 'live' ? '#15803D' : '#B45309';
   ctx.beginPath();
-  ctx.roundRect(w - statusWidth - 20, 16, statusWidth, 34, 17);
+  ctx.roundRect(w - statusWidth - 20, 17, statusWidth, 42, 21);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(statusText, w - statusWidth - 7, 39);
+  ctx.fillText(statusText, w - statusWidth - 4, 45);
 
-  // Main Card
-  ctx.fillStyle = cardBg;
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(20, 84, w - 40, h - 104, 14);
-  ctx.fill();
-  ctx.stroke();
-
-  // Match context line
+  // Context row: Cycle / Innings / Target (left) & Matchup (right)
   ctx.fillStyle = textMuted;
-  ctx.font = '600 18px system-ui, -apple-system, sans-serif';
+  ctx.font = '700 22px system-ui, -apple-system, sans-serif';
   const targetStr = snap.score.targetRuns ? ` · Target ${snap.score.targetRuns}` : '';
-  ctx.fillText(`Cycle ${snap.cycle} · Inn ${snap.innings}${targetStr}`, 40, 122);
+  ctx.fillText(`Cycle ${snap.cycle} · Inn ${snap.innings}${targetStr}`, 24, 114);
 
-  // Batting Team badge + score
+  const vsText = `${snap.battingTeamShort} vs ${snap.bowlingTeamShort}`;
+  const vsW = ctx.measureText(vsText).width;
+  ctx.fillText(vsText, w - vsW - 24, 114);
+
+  // Main Score Row: Team pill + Huge Score + Overs + CRR
   ctx.fillStyle = snap.battingTeamColor;
   ctx.beginPath();
-  ctx.roundRect(40, 145, 76, 40, 8);
+  ctx.roundRect(24, 144, 96, 52, 10);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText(snap.battingTeamShort, 53, 172);
-
-  ctx.fillStyle = textPrimary;
-  ctx.font = '800 54px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`${snap.score.runs}/${snap.score.wickets}`, 132, 186);
-
-  ctx.fillStyle = textMuted;
-  ctx.font = '700 24px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`(${snap.score.overs} ov)`, 132, 224);
-
-  // Right-side CRR & vs team
-  ctx.fillStyle = gold;
   ctx.font = '800 26px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`CRR ${snap.score.runRate.toFixed(2)}`, w - 190, 178);
-  ctx.fillStyle = textMuted;
-  ctx.font = '600 19px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`vs ${snap.bowlingTeamShort}`, w - 190, 214);
+  const shortW = ctx.measureText(snap.battingTeamShort).width;
+  ctx.fillText(snap.battingTeamShort, 24 + (96 - shortW) / 2, 179);
 
-  // Last ball event strip
-  ctx.fillStyle =
+  const scoreText = `${snap.score.runs}/${snap.score.wickets}`;
+  ctx.fillStyle = textPrimary;
+  ctx.font = '800 76px system-ui, -apple-system, sans-serif';
+  ctx.fillText(scoreText, 136, 198);
+  const scoreW = ctx.measureText(scoreText).width;
+
+  ctx.fillStyle = textMuted;
+  ctx.font = '700 32px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`(${snap.score.overs})`, 146 + scoreW, 196);
+
+  // Right-aligned CRR
+  const crrText = `CRR ${snap.score.runRate.toFixed(2)}`;
+  ctx.fillStyle = gold;
+  ctx.font = '800 30px system-ui, -apple-system, sans-serif';
+  const crrW = ctx.measureText(crrText).width;
+  ctx.fillText(crrText, w - crrW - 24, 248);
+
+  // Bottom High-Contrast Last Ball Ticker (68px)
+  const barBg =
     snap.lastBallTone === 'wicket'
-      ? '#DC2626'
+      ? '#7F1D1D'
       : snap.lastBallTone === 'boundary'
-        ? crimson
+        ? '#5C1418'
         : snap.lastBallTone === 'extra'
-          ? '#D97706'
-          : textPrimary;
-  ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+          ? '#78350F'
+          : surface;
+  const barText =
+    snap.lastBallTone === 'normal'
+      ? textPrimary
+      : '#FFFFFF';
+
+  ctx.fillStyle = barBg;
+  ctx.fillRect(0, h - 68, w, 68);
+  ctx.fillStyle = barText;
+  ctx.font = '700 25px system-ui, -apple-system, sans-serif';
   const ballLine = snap.lastBallText ?? 'Waiting for next delivery...';
-  ctx.fillText(ballLine.slice(0, 48), 40, h - 42);
+  ctx.fillText(ballLine.slice(0, 42), 24, h - 25);
 }

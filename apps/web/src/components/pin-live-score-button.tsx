@@ -86,7 +86,8 @@ export function PinLiveScoreButton({
         ) : (
           <Pin className="h-3 w-3" aria-hidden="true" />
         )}
-        <span>{isThisPinned ? 'Score Pinned' : 'Pin Live Score'}</span>
+        <span className="sm:hidden">{isThisPinned ? 'Pinned' : 'Pin Score'}</span>
+        <span className="hidden sm:inline">{isThisPinned ? 'Score Pinned' : 'Pin Live Score'}</span>
       </button>
     );
   }

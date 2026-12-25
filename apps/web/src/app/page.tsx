@@ -67,13 +67,13 @@ export default function HomePage() {
   return (
     <div className="space-y-4">
       {/* Compact Editorial Page Heading & Freshness */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div>
           <h1 className="text-lg font-extrabold tracking-tight text-[var(--color-text-primary)] sm:text-xl">
             Live Cricket Match Centre
           </h1>
           <p className="text-xs text-[var(--color-text-secondary)]">
-            Sequenced delivery stream, over predictions, AI commentary, and grounded Q&amp;A.
+            Live ball-by-ball scores, over predictions, fan chat, and match Q&amp;A.
           </p>
         </div>
         <button
@@ -187,18 +187,18 @@ export default function HomePage() {
                       Live · CRR {demoMatch.score.runRate.toFixed(2)}
                     </span>
                     <span className="tabular-nums text-[11px] text-[var(--color-text-muted)]">
-                      Seq #{demoMatch.lastSeq}
+                      Ball #{demoMatch.lastSeq}
                     </span>
                   </div>
                 </Link>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
                   <PinLiveScoreButton
                     match={demoMatch}
                     latestBall={latestBalls[0] ?? null}
                     variant="card"
                   />
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
                     <Link href={`/match/${demoMatch.id}#predict`} className="hover:text-[var(--color-primary-text)]">
                       PREDICT
                     </Link>
