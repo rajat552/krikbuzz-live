@@ -74,7 +74,7 @@ export default function LeaderboardPage() {
             <span>Match Stats &amp; Leaderboards</span>
           </h1>
           <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
-            {cycleNo ? `Cycle ${cycleNo}` : 'Live match'} · Grounded batting, bowling, and fan prediction standings.
+            {cycleNo ? `Cycle ${cycleNo}` : 'Live match'} · Live batting, bowling, and fan prediction standings.
           </p>
         </div>
 
