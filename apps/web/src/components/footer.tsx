@@ -1,6 +1,10 @@
+'use client';
+
 import Link from 'next/link';
+import { useOnboarding } from '@/lib/onboarding-context';
 
 export function Footer() {
+  const { startTour } = useOnboarding();
   return (
     <footer className="mt-10 bg-[var(--color-secondary)] text-stone-300 pb-16 md:pb-0">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -15,8 +19,8 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-xs leading-relaxed text-stone-300">
-              Real-time mobile-first cricket match centre with sequenced delivery persistence,
-              ordered WebSocket replay, over predictions, moderated fan chat, and grounded AI Q&amp;A.
+              Real-time mobile-first cricket match centre with live ball-by-ball scores, over
+              predictions, moderated fan chat, and AI match Q&amp;A.
             </p>
           </div>
 
@@ -88,7 +92,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/about" className="hover:text-white transition">
-                  System Architecture &amp; Health
+                  About &amp; Live Status
                 </Link>
               </li>
               <li>
@@ -96,13 +100,22 @@ export function Footer() {
                   Admin Simulator Control
                 </Link>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => startTour(0)}
+                  className="hover:text-white transition text-left"
+                >
+                  Take a 5-Step Tour
+                </button>
+              </li>
             </ul>
           </div>
         </div>
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-6 text-xs text-stone-400">
-          <p>Krikbuzz Live · Real-Time Cricket Broadcast Engine</p>
-          <p>Raw WebSocket /ws · PostgreSQL 18 · Next.js 15</p>
+          <p>Krikbuzz Live · Real-Time Cricket Match Centre</p>
+          <p>Live Scores · Fast Updates · Mobile-First</p>
         </div>
       </div>
     </footer>
