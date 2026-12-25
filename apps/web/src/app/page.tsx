@@ -101,7 +101,7 @@ export default function HomePage() {
       </div>
 
       {/* 1. Horizontal Live Match Scorecards Strip */}
-      <section aria-label="Live Match Scorecards" className="space-y-2">
+      <section data-tour="home-dashboard" aria-label="Live Match Scorecards" className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
             Live &amp; Recent Matches
@@ -109,7 +109,7 @@ export default function HomePage() {
           {demoMatch && (
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary-text)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
-              <span>Seq #{demoMatch.lastSeq}</span>
+              <span>Ball #{demoMatch.lastSeq}</span>
             </span>
           )}
         </div>
@@ -129,7 +129,7 @@ export default function HomePage() {
             <p className="mt-1 text-xs">
               {matchesQuery.error instanceof Error
                 ? matchesQuery.error.message
-                : 'Please check that the API server is running.'}
+                : 'Unable to reach the live match server. Please try again in a moment.'}
             </p>
           </div>
         ) : (
@@ -303,7 +303,7 @@ export default function HomePage() {
               </div>
               <p className="mt-0.5 text-[var(--color-text-secondary)]">
                 The <code className="rounded bg-[var(--color-warning-soft)] px-1 font-semibold">demo</code> match runs continuously with
-                ordered WebSocket replay, 5 messages/10s AI-moderated chat, and SQL-grounded Ask the Match Q&amp;A.
+                live ball-by-ball updates, AI-moderated fan chat, and instant Ask the Match answers.
               </p>
             </div>
           </div>
@@ -361,7 +361,7 @@ export default function HomePage() {
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] text-[var(--color-text-muted)] tabular-nums">
-                      Score {b.score.runs}/{b.score.wickets} · Seq #{b.seq}
+                      Score {b.score.runs}/{b.score.wickets} · Ball #{b.seq}
                     </p>
                   </Link>
                 </li>
@@ -417,12 +417,12 @@ export default function HomePage() {
                 </div>
 
                 <h3 className="text-lg font-extrabold leading-snug text-[var(--color-text-primary)]">
-                  Real-Time Ball-by-Ball Feed, Over Predictions &amp; Grounded AI Match Q&amp;A
+                  Live Ball-by-Ball Feed, Over Predictions &amp; Match Q&amp;A
                 </h3>
                 <p className="text-xs leading-relaxed text-[var(--color-text-secondary)]">
-                  Open the full Match Centre to watch every delivery arrive over raw WebSockets with
-                  ordered reconnect replay, predict the next over&apos;s runs, chat with fans, and ask
-                  questions backed by PostgreSQL aggregates.
+                  Open the full Match Centre to watch every delivery live, catch up on any missed
+                  balls automatically, predict the next over&apos;s runs, chat with fans, and ask
+                  questions based on real match stats.
                 </p>
 
                 {/* Recent 6-ball strip & Top Performers */}
