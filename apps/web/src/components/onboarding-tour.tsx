@@ -111,17 +111,29 @@ export function OnboardingTour() {
         const prefersReduced =
           typeof window !== 'undefined' &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        el.scrollIntoView({
-          behavior: prefersReduced ? 'auto' : 'smooth',
-          block: 'center',
-        });
+        const mobileViewport = window.innerWidth < 768;
+        if (mobileViewport) {
+          const y = window.scrollY + el.getBoundingClientRect().top - 60;
+          window.scrollTo({
+            top: Math.max(0, y),
+            behavior: prefersReduced ? 'auto' : 'smooth',
+          });
+        } else {
+          el.scrollIntoView({
+            behavior: prefersReduced ? 'auto' : 'smooth',
+            block: 'center',
+          });
+        }
       }
       const r = el.getBoundingClientRect();
+      const mobileViewport = window.innerWidth < 768;
+      const top = Math.max(mobileViewport ? 52 : 8, r.top - 6);
+      const maxH = mobileViewport ? Math.max(96, window.innerHeight * 0.45 - top) : r.height + 12;
       setTargetRect({
-        top: Math.max(8, r.top - 6),
+        top,
         left: Math.max(8, r.left - 6),
         width: Math.min(window.innerWidth - 16, r.width + 12),
-        height: r.height + 12,
+        height: mobileViewport ? Math.min(r.height + 12, maxH) : r.height + 12,
       });
     };
 
@@ -339,8 +351,8 @@ export function OnboardingTour() {
 
   return (
     <>
-      {/* Backdrop & Spotlight */}
-      {targetRect && !isMobile ? (
+      {/* Backdrop & Spotlight (Desktop and Mobile) */}
+      {targetRect ? (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed z-[60] rounded-lg border-2 border-dashed border-[var(--color-accent)] ring-2 ring-white/90 transition-all duration-200 motion-reduce:transition-none"
@@ -359,7 +371,7 @@ export function OnboardingTour() {
         />
       )}
 
-      {/* Tour Card: Desktop Smart Popover / Mobile Bottom Sheet */}
+      {/* Tour Card: Desktop Smart Popover / Compact Mobile Bottom Sheet */}
       <div
         ref={cardRef}
         tabIndex={-1}
@@ -368,16 +380,16 @@ export function OnboardingTour() {
         aria-labelledby="onboarding-step-title"
         aria-describedby="onboarding-step-desc"
         style={!isMobile && targetRect ? desktopCardStyle : undefined}
-        className={`fixed z-[70] rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-4 sm:p-5 shadow-2xl focus:outline-none ${
+        className={`fixed z-[70] flex flex-col rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-3.5 sm:p-5 shadow-2xl focus:outline-none ${
           isMobile
-            ? 'inset-x-3 bottom-16 max-h-[68vh] overflow-y-auto'
+            ? 'inset-x-2.5 bottom-16 max-h-[46vh]'
             : !targetRect
-              ? 'left-1/2 top-1/2 w-[calc(100vw-2rem)] max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2'
-              : 'max-h-[calc(100vh-2rem)] overflow-y-auto'
+              ? 'left-1/2 top-1/2 w-[calc(100vw-2rem)] max-w-md max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2'
+              : 'max-h-[calc(100vh-2rem)]'
         }`}
       >
         {/* Top Bar: Step Badge + Progress + Close */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-[var(--color-primary-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--color-primary-text)]">
               {currentStep.badge}
@@ -397,14 +409,15 @@ export function OnboardingTour() {
         </div>
 
         {/* Progress Bar */}
-        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-elevated)]">
+        <div className="mt-2.5 h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-[var(--color-surface-elevated)]">
           <div
             className="h-full rounded-full bg-[var(--color-primary)] transition-all duration-300 motion-reduce:transition-none"
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        {/* Title & Explanation */}
+        {/* Scrollable Title & Explanation */}
+        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
         <h2
           id="onboarding-step-title"
           className="mt-3 text-base font-extrabold text-[var(--color-text-primary)]"
@@ -450,9 +463,10 @@ export function OnboardingTour() {
             </button>
           </div>
         )}
+        </div>
 
-        {/* Navigation Controls */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] pt-3">
+        {/* Sticky Navigation Controls */}
+        <div className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] pt-2.5">
           <button
             type="button"
             onClick={skipTour}

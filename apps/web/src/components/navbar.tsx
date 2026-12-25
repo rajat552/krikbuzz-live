@@ -135,10 +135,10 @@ export function Navbar() {
                 onClick={() => startTour(0)}
                 aria-label="Take a 5-step tour"
                 title="Take a 5-step tour"
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-black/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-black/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
+                className="hidden md:inline-flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-black/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-black/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
               >
                 <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Tour</span>
+                <span>Tour</span>
               </button>
               <ThemeToggle />
               {!ready ? (
@@ -328,6 +328,17 @@ export function Navbar() {
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  startTour(0);
+                }}
+                className="mt-1 flex items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-left text-sm font-semibold text-[var(--color-primary-text)] hover:bg-[var(--color-primary-soft)]"
+              >
+                <HelpCircle className="h-4 w-4" aria-hidden="true" />
+                <span>Take a 5-Step Tour</span>
+              </button>
               {user?.role === 'admin' && (
                 <Link
                   href="/admin"
