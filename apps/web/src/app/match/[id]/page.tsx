@@ -275,7 +275,29 @@ export default function MatchCentrePage() {
       typeof Notification !== 'undefined' &&
       Notification.permission === 'granted'
     ) {
-      new Notification('Krikbuzz Live — Wicket!', { body: msg });
+      const notifOptions: NotificationOptions = {
+        body: msg,
+        icon: '/icon.svg',
+        tag: `wicket-${frame.matchId}-${frame.seq}`,
+        data: { url: `/match/${frame.matchId}` },
+      };
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.ready
+          .then((reg) => reg.showNotification('Krikbuzz Live — Wicket!', notifOptions))
+          .catch(() => {
+            try {
+              new Notification('Krikbuzz Live — Wicket!', notifOptions);
+            } catch {
+              // Ignore on browsers that disallow window Notification constructor
+            }
+          });
+      } else {
+        try {
+          new Notification('Krikbuzz Live — Wicket!', notifOptions);
+        } catch {
+          // Ignore on browsers that disallow window Notification constructor
+        }
+      }
     }
   }, []);
 
