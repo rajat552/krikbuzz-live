@@ -266,7 +266,7 @@ Additive endpoints used by the UI: `GET /api/matches/:id`, `/scorecard`, `/playe
 
 - **Framework:** Next.js 15 App Router (`apps/web/src/app/`), React 19, Tailwind CSS v4.
 - **State & Caching:** `AuthProvider` (`auth-context.tsx`) manages Bearer JWTs; TanStack Query (`providers.tsx`) hydrates initial match/leaderboard/scorecard state; `/match/[id]/page.tsx` maintains a `ballMapRef` + `lastSeqRef` reducer so REST gap-fills and `/ws` live frames merge in strict `seq` order without duplicates.
-- **Components:** `navbar.tsx` (desktop header, dark `MATCHES` strip, 5-tab mobile bottom nav), `footer.tsx`, `match-analytics.tsx` (Delivery Outcome Breakdown, interactive Manhattan bar chart, Worm cumulative chart with wicket markers, Phase Breakdown), `go-back-button.tsx`, `not-found.tsx`, `error.tsx`.
+- **Components:** `navbar.tsx` (desktop header, dark `MATCHES` strip, 5-tab mobile bottom nav), `footer.tsx`, `match-analytics.tsx` (Live Chase Win Probability bar, Delivery Outcome Breakdown, interactive Manhattan bar chart, 2-innings Worm cumulative chart with wicket markers, Phase Breakdown), `go-back-button.tsx`, `not-found.tsx`, `error.tsx`.
 
 ---
 
@@ -309,7 +309,7 @@ Additive endpoints used by the UI: `GET /api/matches/:id`, `/scorecard`, `/playe
 
 ## 17. Scaling to 50 and 100,000 Fans
 
-- **Measured 50-Client Capacity:** Tested locally (`tests/load/ws-50-clients.ts`) with 50 concurrent raw WS clients over 8 deliveries (`400/400` received, `0` missing/duplicate/out-of-order, `commitToClientMs` `max=182ms`).
+- **Measured 50-Client Capacity:** Tested locally (`tests/load/ws-50-clients.ts`) with 50 concurrent raw WS clients over 8 deliveries (`400/400` received, `0` missing/duplicate/out-of-order, `commitToClientMs` `p50=4ms`, `p95=15ms`, `p99=17ms`, `max=17ms`).
 - **What Breaks First at 100,000 Fans (Design Analysis — Not Tested):**
   1. **Single Node Process Limits:** One Node.js process cannot hold 100,000 concurrent TLS/WebSocket sockets cleanly without exhausting memory, file descriptors, event-loop time, and outbound bandwidth during simultaneous broadcasts.
   2. **Reconnect Burst on Database:** If 100,000 clients reconnect at once, hitting PostgreSQL directly for `balls?since=` would saturate connection pools (`EMAXCONNSESSION`).
