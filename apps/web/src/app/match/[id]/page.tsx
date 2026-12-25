@@ -46,7 +46,10 @@ import {
   WS_BASE_URL,
 } from '@/lib/api-client';
 import { MatchAnalytics } from '@/components/match-analytics';
+import { PinLiveScoreButton } from '@/components/pin-live-score-button';
 import { useAuth } from '@/lib/auth-context';
+import { buildPinnedSnapshot } from '@/lib/pip-capabilities';
+import { usePinnedScore } from '@/lib/pinned-score-context';
 
 type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'stale';
 type MobileTab = 'feed' | 'scorecard' | 'overs' | 'analytics' | 'predict' | 'chat' | 'ask';
@@ -70,6 +73,8 @@ export default function MatchCentrePage() {
   const params = useParams<{ id: string }>();
   const matchId = params?.id || 'demo';
   const { token, user } = useAuth();
+  const { registerMatchCentreOwner, unregisterMatchCentreOwner, syncFromMatchCentre } =
+    usePinnedScore();
 
   // Realtime state
   const [connStatus, setConnStatus] = useState<ConnectionStatus>('connecting');
@@ -722,6 +727,37 @@ export default function MatchCentrePage() {
     window.speechSynthesis.speak(utter);
   };
 
+  useEffect(() => {
+    registerMatchCentreOwner(matchId);
+    return () => unregisterMatchCentreOwner(matchId);
+  }, [matchId, registerMatchCentreOwner, unregisterMatchCentreOwner]);
+
+  useEffect(() => {
+    const m = matchQuery.data?.match;
+    if (!m) return;
+    const latest = balls[0] ?? null;
+    syncFromMatchCentre(
+      buildPinnedSnapshot({
+        match: m,
+        score: liveScore ?? m.score,
+        cycle: liveCycle ?? m.currentCycle,
+        innings: liveInnings ?? m.currentInnings,
+        seq: latest?.seq ?? m.lastSeq,
+        latestBall: latest,
+        connStatus: isOffline ? 'offline' : connStatus,
+      })
+    );
+  }, [
+    balls,
+    connStatus,
+    isOffline,
+    liveCycle,
+    liveInnings,
+    liveScore,
+    matchQuery.data?.match,
+    syncFromMatchCentre,
+  ]);
+
   if (matchQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -1019,6 +1055,17 @@ export default function MatchCentrePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <PinLiveScoreButton
+              match={match}
+              score={score}
+              cycle={cycle}
+              innings={innings}
+              seq={latestBall?.seq ?? match.lastSeq}
+              latestBall={latestBall ?? null}
+              connStatus={isOffline ? 'offline' : connStatus}
+              variant="pill"
+            />
+
             <button
               type="button"
               onClick={handleCopyScore}
