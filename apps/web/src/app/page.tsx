@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import { PinLiveScoreButton } from '@/components/pin-live-score-button';
 
 export default function HomePage() {
   const [showNotice, setShowNotice] = useState(true);
@@ -191,16 +192,23 @@ export default function HomePage() {
                   </div>
                 </Link>
 
-                <div className="flex items-center justify-end gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                  <Link href={`/match/${demoMatch.id}#predict`} className="hover:text-[var(--color-primary-text)]">
-                    PREDICT
-                  </Link>
-                  <Link href="/leaderboard" className="hover:text-[var(--color-primary-text)]">
-                    LEADERBOARD
-                  </Link>
-                  <Link href="/matches" className="hover:text-[var(--color-primary-text)]">
-                    SCHEDULE
-                  </Link>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  <PinLiveScoreButton
+                    match={demoMatch}
+                    latestBall={latestBalls[0] ?? null}
+                    variant="card"
+                  />
+                  <div className="flex items-center gap-3">
+                    <Link href={`/match/${demoMatch.id}#predict`} className="hover:text-[var(--color-primary-text)]">
+                      PREDICT
+                    </Link>
+                    <Link href="/leaderboard" className="hover:text-[var(--color-primary-text)]">
+                      LEADERBOARD
+                    </Link>
+                    <Link href="/matches" className="hover:text-[var(--color-primary-text)]">
+                      SCHEDULE
+                    </Link>
+                  </div>
                 </div>
               </div>
             )}
