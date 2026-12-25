@@ -79,9 +79,9 @@ I built **Krikbuzz Live** to solve this cleanly. Every delivery from the continu
 |---|---|
 | ![Innings Scorecard](docs/screenshots/scorecard.png) | ![Match Analytics](docs/screenshots/analytics.png) |
 
-| Stats & Prediction Leaderboard |
-|---|
-| ![Leaderboard](docs/screenshots/leaderboard.png) |
+| Stats & Prediction Leaderboard | 5-Step Guided Onboarding Tour |
+|---|---|
+| ![Leaderboard](docs/screenshots/leaderboard.png) | ![Onboarding Tour](docs/screenshots/onboarding-step-2-live-match.png) |
 
 ## Features
 
@@ -99,6 +99,7 @@ I built **Krikbuzz Live** to solve this cleanly. Every delivery from the continu
   - **Innings Summary (G2):** Generates 3 highlights from stored innings data when an innings finishes.
 - **Offline PWA Scorecard:** Service worker (`sw.js` `krikbuzz-offline-v3`) caches the app shell and public match/scorecard/leaderboard/commentary responses while `localStorage` keeps a timestamped offline snapshot with `krikbuzz-offline.svg` and automatic online resync.
 - **Global Light & Dark Theme Toggle:** Accessible header switch (`role="switch"`) with Warm Ivory Light Mode and Obsidian Dark Mode, zero-flash `<head>` initialization, system preference detection, and `localStorage` persistence.
+- **5-Step Interactive Onboarding Tour:** Guided cross-route tour (`/` → `/match/demo`) with spotlight highlights, first-visit welcome prompt, `localStorage` persistence (`krikbuzz:onboarding:v1`), keyboard `Escape` support, mobile bottom-sheet layout, and restart triggers in the header/menu/footer.
 
 ### Planned / Not Implemented
 - **Multi-instance Redis Pub/Sub (G1):** The WebSocket hub currently runs on a single Node.js instance. Horizontal scale-out with Redis is documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
